@@ -209,6 +209,58 @@ object Motions {
             },
         ))
 
+        // Glute kickback machine: chest on a pad, parallel to the floor, one knee on a
+        // lower, smaller pad; the other foot pushes a plate on a lever backwards. The
+        // lever is linked to the weight stack.
+        val kbPelvis = v(0, 88)
+        val kbPitch = 80f
+        fun kbLeg(p: Float): Pair<V3, V3> {
+            val hip = kbPelvis + v(0, 0, Body.HIP_HALF)
+            val thigh = lerp(-70f, -177f, p)            // down-forward → back, about level
+            val shin = thigh - lerp(100f, 8f, p)           // knee opens as the leg extends
+            val knee = hip + dirXY(thigh) * Body.THIGH
+            return knee to knee + dirXY(shin) * Body.SHIN
+        }
+        val kbPivot = v(-4, 70, 22)
+        put("kickback_maschine", Motion(
+            camera = Camera(22f, 12f),
+            captions = "Platte nach hinten drücken – ausatmen" to "Langsam zurück – einatmen",
+            pose = { p ->
+                val (knee, ankle) = kbLeg(p)
+                Pose(
+                    pelvis = kbPelvis, pitch = kbPitch, headPitch = -15f,
+                    hands = pair(v(56, 62, 17), v(-0.3, -1, 0.3)),
+                    feet = twoSided(
+                        Limb(ankle, via = knee),
+                        Limb(v(-40, 46, -10), v(0.3, -1, 0)),
+                    ),
+                )
+            },
+            props = { p, sk ->
+                val (knee, ankle) = kbLeg(p)
+                val shinDir = (ankle - knee).normalized()
+                val shinDeg = Math.toDegrees(kotlin.math.atan2(shinDir.y, shinDir.x).toDouble()).toFloat()
+                // The sole presses flat against the plate.
+                val plate = ankle + shinDir * 6f + dirXY(shinDeg + 90f) * 6f
+                val f = torsoFrame(kbPitch)
+                val chestPad = kbPelvis + f.up * 30f + f.fwd * 16f
+                buildList {
+                    add(Box(chestPad, v(8, 44, 36), PAD, pitch = -kbPitch, bias = -20f))
+                    add(Props.tube(chestPad + v(0, -6, 0), v(chestPad.x, 2, 0), 7f, bias = -40f))
+                    add(Box(v(-16, 37, -10), v(44, 6, 18), PAD, bias = -30f))
+                    add(Props.tube(v(-16, 2, -10), v(-16, 34, -10), 6f, bias = -40f))
+                    add(Props.tube(v(-60, 2, 0), v(64, 2, 0), 7f, bias = -60f))
+                    add(Box(plate, v(3, 22, 18), Palette.METAL, pitch = shinDeg, bias = 0.5f))
+                    add(Props.tube(plate + v(0, 0, 8), kbPivot, 4.5f, bias = -0.5f))
+                    add(Disc(kbPivot + v(0, 0, 1), V3.RIGHT, 5f, FRAME, bias = -0.4f))
+                    add(Props.tube(kbPivot, v(-4, 2, 22), 5f, bias = -40f))
+                    for (z in listOf(-17, 17)) add(Props.grip(v(56, 62, z), V3.RIGHT))
+                    add(Props.tube(v(56, 62, -22), v(64, 2, -22), 5f, bias = -40f))
+                    addAll(Props.stack(80f, lift = p, top = 150f))
+                }
+            },
+        ))
+
         // ---- Geräte: Oberkörper ----------------------------------------------------------
 
         put("brustpresse", Motion(

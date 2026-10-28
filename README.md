@@ -26,7 +26,7 @@ no ads. It requires **Android 8.0 or newer**.
 
 ## Install it on her phone
 
-The finished app is `dist/mein-training.apk` (version 1.2.0, 1.7 MB). It is not in the Play Store, so
+The finished app is `dist/mein-training.apk` (version 1.3.0, 1.7 MB). It is not in the Play Store, so
 it is installed by hand once. Allow about 10 minutes.
 
 ### 1. Copy the file to her phone
@@ -92,6 +92,13 @@ Her phone's wording differs slightly between brands; look for these phrases.
 
 Never change `applicationId` (`de.meintraining.app`) or the database file name
 (`training.db`): either would install as a second, empty app.
+
+### What changed in 1.3.0
+
+- New exercise: Kickback-Maschine (chest on a pad, one knee on a lower pad, the other
+  foot pushes a plate on a lever backwards).
+- The training summary's body map shows only muscles trained in strength exercises;
+  warm-up and cardio no longer count.
 
 ### What changed in 1.2.0
 

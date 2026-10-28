@@ -116,6 +116,20 @@ object Catalog {
             settings = listOf("Schulterpolster", WEIGHT),
         ),
 
+        Exercise(
+            id = "kickback_maschine", name = "Kickback-Maschine", aka = "Gesäßmaschine", category = BEINE,
+            primary = listOf(GESAESS), secondary = listOf(BEINBEUGER, UNTERER_RUECKEN),
+            steps = listOf(
+                "Leg den Oberkörper auf das Brustpolster, so dass er etwa parallel zum Boden ist. Halt dich vorne an den Griffen fest.",
+                "Stütz ein Knie auf dem tieferen, kleinen Polster ab.",
+                "Stell den Fuß des anderen Beins mit der ganzen Sohle an die Metallplatte.",
+                "Drück die Platte langsam nach hinten weg, bis das Bein fast gestreckt ist.",
+                "Lass die Platte kontrolliert zurückkommen. Nach allen Wiederholungen das Bein wechseln.",
+            ),
+            tip = "Die Kraft kommt aus dem Po, nicht aus dem Rücken: kein Hohlkreuz, das Bein nicht ganz durchdrücken und nicht höher als den Oberkörper heben.",
+            settings = listOf("Brustpolster", "Kniepolster", WEIGHT),
+        ),
+
         // ---- Geräte: Brust, Rücken & Arme --------------------------------------------------
         Exercise(
             id = "brustpresse", name = "Brustpresse", aka = "Chest Press", category = OBERKOERPER,

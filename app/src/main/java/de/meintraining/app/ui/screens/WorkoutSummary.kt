@@ -60,7 +60,9 @@ fun workoutStats(items: List<PlanItem>, done: List<String>, settings: Map<String
         if (item.exercise.kind == Kind.CARDIO) (if ("${item.id}:0" in done) 1 else 0)
         else (0 until item.sets).count { "${item.id}:$it" in done }
 
-    val trained = items.filter { setsDone(it) > 0 }
+    // Only strength work counts for the body map: warming up on the bike or the
+    // stairs uses the legs too, but that is not what she trained today.
+    val trained = items.filter { setsDone(it) > 0 && it.exercise.kind != Kind.CARDIO }
     val moved = items.filter { it.exercise.kind == Kind.REPS }.sumOf { item ->
         val perRep = settings[item.exercise.id]?.filled.orEmpty()
             .map { kilograms(it.label, it.value) }
@@ -120,7 +122,7 @@ fun WorkoutSummary(stats: WorkoutStats, onClose: () -> Unit) {
         }
 
         if (stats.primary.isNotEmpty()) {
-            SectionCard(title = "Das hast du heute trainiert") {
+            SectionCard(title = "Diese Muskeln hast du heute gekräftigt") {
                 Legend(Accent, "Stark: " + stats.primary.sortedBy { it.ordinal }.joinToString { it.title })
                 if (stats.secondary.isNotEmpty()) {
                     Legend(AccentLight, "Etwas mit: " + stats.secondary.sortedBy { it.ordinal }.joinToString { it.title })
