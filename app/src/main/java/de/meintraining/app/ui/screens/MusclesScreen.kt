@@ -47,7 +47,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.meintraining.app.catalog.Catalog
 import de.meintraining.app.catalog.Muscle
+import de.meintraining.app.catalog.Stretches
 import de.meintraining.app.ui.components.ExerciseThumbnail
+import de.meintraining.app.ui.components.FigureThumbnail
 import de.meintraining.app.ui.components.MuscleMap
 import de.meintraining.app.ui.components.SectionCard
 import de.meintraining.app.ui.rememberRepository
@@ -57,7 +59,7 @@ import de.meintraining.app.ui.theme.Line
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
-fun MusclesScreen(onOpenExercise: (String) -> Unit) {
+fun MusclesScreen(onOpenExercise: (String) -> Unit, onOpenStretch: (String) -> Unit) {
     val repo = rememberRepository()
     val all by repo.exercises.collectAsStateWithLifecycle()
     var selectedName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -80,7 +82,7 @@ fun MusclesScreen(onOpenExercise: (String) -> Unit) {
         Column(Modifier.padding(top = 8.dp)) {
             Text("Muskeln", style = MaterialTheme.typography.headlineLarge)
             Text(
-                "Tippe auf einen Muskel. Dann siehst du, was er macht und welche Übungen ihn trainieren.",
+                "Tippe auf einen Muskel. Dann siehst du, was er macht, wie du ihn dehnst und welche Übungen ihn trainieren.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -98,6 +100,7 @@ fun MusclesScreen(onOpenExercise: (String) -> Unit) {
                     exercises = Catalog.forMuscle(selected, all),
                     onClose = { selectedName = null },
                     onOpenExercise = onOpenExercise,
+                    onOpenStretch = onOpenStretch,
                 )
             }
         }
@@ -127,6 +130,7 @@ private fun MuscleInfo(
     exercises: List<de.meintraining.app.catalog.Exercise>,
     onClose: () -> Unit,
     onOpenExercise: (String) -> Unit,
+    onOpenStretch: (String) -> Unit,
 ) {
     SectionCard(containerColor = Color(0xFFFFF8F5)) {
         Row(verticalAlignment = Alignment.Top) {
@@ -142,41 +146,67 @@ private fun MuscleInfo(
         Text(muscle.what, style = MaterialTheme.typography.bodyLarge)
         Text("Im Alltag", style = MaterialTheme.typography.titleMedium)
         Text(muscle.everyday, style = MaterialTheme.typography.bodyLarge)
+        // Before the exercises: that list can be long, and nobody would find the stretches below it.
+        Text("Dehnen", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 4.dp))
+        for (s in Stretches.forMuscle(muscle)) {
+            FigureRow(
+                title = s.name,
+                subtitle = s.summary,
+                subtitleColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                arrowColor = Accent,
+                onClick = { onOpenStretch(s.id) },
+            ) { FigureThumbnail(s.motion, s.highlight, size = 60.dp) }
+        }
         Text("Übungen dafür", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 4.dp))
         if (exercises.isEmpty()) {
             Text("Keine Übung gefunden.", style = MaterialTheme.typography.bodyLarge)
         }
         for (e in exercises) {
             val main = muscle in e.primary
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                border = BorderStroke(1.dp, Line),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .clickable { onOpenExercise(e.id) }
-                        .padding(8.dp),
-                ) {
-                    ExerciseThumbnail(e, size = 60.dp)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(e.name, style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            if (main) "trainiert ihn stark" else "trainiert ihn etwas mit",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (main) Accent else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Icon(
-                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = if (main) Accent else AccentLight,
-                        modifier = Modifier.size(30.dp),
-                    )
-                }
+            FigureRow(
+                title = e.name,
+                subtitle = if (main) "trainiert ihn stark" else "trainiert ihn etwas mit",
+                subtitleColor = if (main) Accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                arrowColor = if (main) Accent else AccentLight,
+                onClick = { onOpenExercise(e.id) },
+            ) { ExerciseThumbnail(e, size = 60.dp) }
+        }
+    }
+}
+
+/** A tappable card with a picture on the left, for exercises and stretches alike. */
+@Composable
+private fun FigureRow(
+    title: String,
+    subtitle: String,
+    subtitleColor: Color,
+    arrowColor: Color,
+    onClick: () -> Unit,
+    thumbnail: @Composable () -> Unit,
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = BorderStroke(1.dp, Line),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .clickable(onClick = onClick)
+                .padding(8.dp),
+        ) {
+            thumbnail()
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = subtitleColor)
             }
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = arrowColor,
+                modifier = Modifier.size(30.dp),
+            )
         }
     }
 }

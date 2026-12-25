@@ -47,13 +47,19 @@ class Frame(val up: V3, val fwd: V3, val right: V3)
 /**
  * Orientation of the upper body. [pitch] 0 = upright, positive leans forward,
  * 90 = lying face down with the head forward, -90 = lying on the back with the head
- * towards -x. [twist] turns the shoulders around the spine.
+ * towards -x. [twist] turns the shoulders around the spine. [roll] bends the upper body
+ * sideways, positive towards the right.
  */
-fun torsoFrame(pitch: Float, twist: Float = 0f): Frame {
-    val up = dirXY(90f - pitch)
+fun torsoFrame(pitch: Float, twist: Float = 0f, roll: Float = 0f): Frame {
     val fwd = dirXY(-pitch)
-    if (twist == 0f) return Frame(up, fwd, V3.RIGHT)
-    return Frame(up, rotate(fwd, up, twist), rotate(V3.RIGHT, up, twist))
+    var up = dirXY(90f - pitch)
+    var right = V3.RIGHT
+    if (roll != 0f) {
+        up = rotate(up, fwd, roll)
+        right = rotate(right, fwd, roll)
+    }
+    if (twist == 0f) return Frame(up, fwd, right)
+    return Frame(up, rotate(fwd, up, twist), rotate(right, up, twist))
 }
 
 /**
@@ -76,6 +82,10 @@ data class Pose(
     val twist: Float = 0f,
     /** Extra nod of the head; positive tips the chin towards the chest. */
     val headPitch: Float = 0f,
+    /** Bends the upper body sideways at the waist; positive leans to the right. */
+    val roll: Float = 0f,
+    /** Tilts the head sideways; positive brings the right ear to the right shoulder. */
+    val headRoll: Float = 0f,
     val hands: Pair<Limb, Limb>,
     val feet: Pair<Limb, Limb>,
     /** Absolute foot direction in degrees (0 = toes forward, 90 = toes up); null follows the shin. */
@@ -103,10 +113,11 @@ private val ARM_POLE = v(-0.5, -1, 0.35)
 private val LEG_POLE = v(1, 0.1, 0.15)
 
 fun solve(pose: Pose): Skeleton {
-    val f = torsoFrame(pose.pitch, pose.twist)
+    val f = torsoFrame(pose.pitch, pose.twist, pose.roll)
     val pelvisFrame = torsoFrame(pose.pitch)
     val neck = pose.pelvis + f.up * Body.TORSO
-    val headDir = rotate(f.up, f.right, -pose.headPitch)
+    var headDir = rotate(f.up, f.right, -pose.headPitch)
+    if (pose.headRoll != 0f) headDir = rotate(headDir, f.fwd, pose.headRoll)
     val head = neck + headDir * (Body.NECK + Body.HEAD_R - 2f) + f.fwd * 1.5f
 
     fun shoulder(side: Int) = neck - f.up * Body.SHOULDER_DROP + f.right * (Body.SHOULDER_HALF * side)

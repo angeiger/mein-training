@@ -42,6 +42,8 @@ import de.meintraining.app.catalog.Exercise
 import de.meintraining.app.figure.Bounds
 import de.meintraining.app.figure.Dot2
 import de.meintraining.app.figure.FigureRenderer
+import de.meintraining.app.figure.Motion
+import de.meintraining.app.figure.Part
 import de.meintraining.app.figure.Poly2
 import de.meintraining.app.figure.Seg2
 import de.meintraining.app.figure.Shape2
@@ -54,10 +56,6 @@ import kotlin.math.sin
 
 private val FigureBackground = Color(0xFFFFFFFF)
 
-/**
- * The looping movement of an exercise, with a short breathing cue underneath.
- * Working muscles are drawn in the accent colour.
- */
 @Composable
 fun ExerciseAnimation(exercise: Exercise, modifier: Modifier = Modifier, height: Dp = 240.dp) {
     val motion = exercise.motion
@@ -65,8 +63,17 @@ fun ExerciseAnimation(exercise: Exercise, modifier: Modifier = Modifier, height:
         NoAnimation(modifier.height(height))
         return
     }
-    val bounds = remember(motion) { FigureRenderer.bounds(motion) }
     val highlight = remember(exercise.id) { exercise.highlight }
+    FigureAnimation(motion, highlight, modifier, height)
+}
+
+/**
+ * A looping movement, with a short breathing cue underneath. The [highlight]ed parts
+ * (working or stretched muscles) are drawn in the accent colour.
+ */
+@Composable
+fun FigureAnimation(motion: Motion, highlight: Set<Part>, modifier: Modifier = Modifier, height: Dp = 240.dp) {
+    val bounds = remember(motion) { FigureRenderer.bounds(motion) }
     val cycle = motion.timing.cycleMs
     val transition = rememberInfiniteTransition(label = "figure")
     val ms = transition.animateFloat(
@@ -111,7 +118,13 @@ fun ExerciseAnimation(exercise: Exercise, modifier: Modifier = Modifier, height:
 /** A still picture of the exercise for lists. */
 @Composable
 fun ExerciseThumbnail(exercise: Exercise, modifier: Modifier = Modifier, size: Dp = 72.dp) {
-    val motion = exercise.motion
+    val highlight = remember(exercise.id) { exercise.highlight }
+    FigureThumbnail(exercise.motion, highlight, modifier, size)
+}
+
+/** A still picture of a movement, or a dumbbell icon when there is none. */
+@Composable
+fun FigureThumbnail(motion: Motion?, highlight: Set<Part>, modifier: Modifier = Modifier, size: Dp = 72.dp) {
     Box(
         modifier
             .size(size)
@@ -122,10 +135,10 @@ fun ExerciseThumbnail(exercise: Exercise, modifier: Modifier = Modifier, size: D
         if (motion == null) {
             Icon(Icons.Filled.FitnessCenter, contentDescription = null, tint = Teal, modifier = Modifier.size(size * 0.5f))
         } else {
-            val shapes = remember(exercise.id) {
-                FigureRenderer.frame(motion, motion.thumbP, exercise.highlight).filterNot { it.depth < -8_000f } // no floor shadow in small pictures
+            val shapes = remember(motion, highlight) {
+                FigureRenderer.frame(motion, motion.thumbP, highlight).filterNot { it.depth < -8_000f } // no floor shadow in small pictures
             }
-            val bounds = remember(exercise.id) { FigureRenderer.bounds(motion) }
+            val bounds = remember(motion) { FigureRenderer.bounds(motion) }
             Canvas(Modifier.size(size)) { drawFigure(shapes, bounds, padding = 0.04f) }
         }
     }

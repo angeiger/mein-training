@@ -6,7 +6,7 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /** Body parts that can light up to show which muscles are working. */
-enum class Part { TORSO, PELVIS, UPPER_ARM, FOREARM, THIGH, SHIN }
+enum class Part { NECK, TORSO, PELVIS, UPPER_ARM, FOREARM, THIGH, SHIN }
 
 object Palette {
     const val BODY = 0xFF46607EL
@@ -149,6 +149,10 @@ class Motion(
     val floorX: Float? = 0f,
     /** For a [Script]ed loop: the caption at progress t, overriding [captions]. */
     val captionAt: ((Float) -> String)? = null,
+    /** What to say while staying in pose 1, for movements that hold there for a while. */
+    val holdCaption: String? = null,
+    /** Lights up only this arm or leg ([R] or [L]), when the other one is not involved. */
+    val highlightSide: Int? = null,
     val pose: (Float) -> Pose,
     val props: (Float, Skeleton) -> List<Prim> = { _, _ -> emptyList() },
 ) {
@@ -156,6 +160,7 @@ class Motion(
     fun caption(ms: Float): String {
         val (p, phase) = timing.at(ms)
         captionAt?.let { return it(p) }
+        if (holdCaption != null && p == 1f) return holdCaption
         return when (phase) {
             Phase.FORWARD -> captions.first
             Phase.BACK -> captions.second
@@ -218,7 +223,7 @@ object FigureRenderer {
         val prims = ArrayList<Prim>(48)
         motion.floorX?.let { prims += Disc(v(it, 0, 0), V3.UP, 105f, Palette.FLOOR, bias = -10_000f) }
         prims += motion.props(p, sk)
-        body(sk, highlight, pulse, prims)
+        body(sk, highlight, pulse, prims, motion.highlightSide)
         return project(prims, motion.camera)
     }
 
@@ -262,7 +267,7 @@ object FigureRenderer {
         return Bounds(minX, minY, maxX, maxY)
     }
 
-    private fun body(sk: Skeleton, hl: Set<Part>, pulse: Float, out: MutableList<Prim>) {
+    private fun body(sk: Skeleton, hl: Set<Part>, pulse: Float, out: MutableList<Prim>, hlSide: Int? = null) {
         fun c(part: Part) = if (part in hl) mix(Palette.BODY, Palette.ACCENT, pulse) else Palette.BODY
         val f = sk.frame
         val (sR, sL) = sk.shoulder
@@ -284,7 +289,7 @@ object FigureRenderer {
         out += Hull(trunk, c(Part.TORSO), 9f, shade = true)
         out += Cap(pL, pR, 25f, c(Part.PELVIS), bias = 0.5f, shade = true)
 
-        out += Cap(sk.neck - f.up * 2f, sk.head, 10f, Palette.BODY, bias = -1f, shade = true)
+        out += Cap(sk.neck - f.up * 2f, sk.head, 10f, c(Part.NECK), bias = -1f, shade = true)
         out += Ball(sk.head, Body.HEAD_R, Palette.BODY, bias = 1f, shade = true)
         // Hair on the back of the head and a nose, so you can tell which way the person faces.
         out += Ball(sk.head - f.fwd * 3f + f.up * 2.5f, Body.HEAD_R - 2f, Palette.HAIR, bias = 0.8f)
@@ -300,11 +305,14 @@ object FigureRenderer {
             val heel = if (side == 0) sk.heel.first else sk.heel.second
             val toe = if (side == 0) sk.toe.first else sk.toe.second
 
-            out += Cap(s, e, 12f, c(Part.UPPER_ARM), shade = true)
-            out += Cap(e, h, 10f, c(Part.FOREARM), shade = true)
+            val lit = hlSide == null || hlSide == (if (side == 0) R else L)
+            fun limb(part: Part) = if (lit) c(part) else Palette.BODY
+
+            out += Cap(s, e, 12f, limb(Part.UPPER_ARM), shade = true)
+            out += Cap(e, h, 10f, limb(Part.FOREARM), shade = true)
             out += Ball(h, 5.5f, Palette.BODY, bias = 0.3f, shade = true)
-            out += Cap(hip, k, 17f, c(Part.THIGH), shade = true)
-            out += Cap(k, a, 13f, c(Part.SHIN), shade = true)
+            out += Cap(hip, k, 17f, limb(Part.THIGH), shade = true)
+            out += Cap(k, a, 13f, limb(Part.SHIN), shade = true)
             out += Cap(heel, toe, 8f, Palette.BODY, bias = -0.2f, shade = true)
         }
     }

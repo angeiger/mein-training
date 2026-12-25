@@ -41,6 +41,7 @@ import de.meintraining.app.ui.screens.MediaViewerScreen
 import de.meintraining.app.ui.screens.PlanEditScreen
 import de.meintraining.app.ui.screens.PlansScreen
 import de.meintraining.app.ui.screens.SettingsEditScreen
+import de.meintraining.app.ui.screens.StretchScreen
 import de.meintraining.app.ui.screens.WorkoutScreen
 
 private enum class Tab(val route: String, val label: String, val icon: ImageVector) {
@@ -82,7 +83,13 @@ fun AppNavigation() {
                 )
             }
             composable(Tab.MUSCLES.route) {
-                MusclesScreen(onOpenExercise = { nav.navigate("uebung/$it") })
+                MusclesScreen(
+                    onOpenExercise = { nav.navigate("uebung/$it") },
+                    onOpenStretch = { nav.navigate("dehnen/$it") },
+                )
+            }
+            composable("dehnen/{id}") {
+                StretchScreen(stretchId = it.arguments!!.getString("id")!!, onBack = { nav.popBackStack() })
             }
             composable("plan/{planId}", listOf(navArgument("planId") { type = NavType.LongType })) {
                 val planId = it.arguments!!.getLong("planId")
