@@ -283,6 +283,42 @@ object Catalog {
             settings = listOf("Griff (Stange/Seil)", WEIGHT),
         ),
         Exercise(
+            id = "beinheben_kabel", name = "Beinheben zur Seite am Kabelzug", aka = "Hip Abduction am Kabel", category = HANTELN,
+            primary = listOf(ABDUKTOREN), secondary = listOf(GESAESS),
+            steps = listOf(
+                "Befestige die Manschette am Knöchel des äußeren Beins. Stell dich seitlich zum Kabelzug und halt dich mit einer Hand fest.",
+                "Steh aufrecht auf dem anderen Bein, der Oberkörper bleibt gerade.",
+                "Heb das Bein mit der Manschette langsam zur Seite, soweit es bequem geht.",
+                "Führ es kontrolliert zurück. Danach die Seite wechseln.",
+            ),
+            tip = "Gut festhalten, du stehst auf einem Bein. Nicht zur Seite lehnen und kein Schwung. Ein kleiner Weg reicht.",
+            settings = listOf("Höhe der Rolle", WEIGHT),
+        ),
+        Exercise(
+            id = "beinheran_kabel", name = "Beinheranziehen am Kabelzug", aka = "Hip Adduction am Kabel", category = HANTELN,
+            primary = listOf(ADDUKTOREN),
+            steps = listOf(
+                "Befestige die Manschette am Knöchel des Beins, das neben dem Kabelzug steht. Halt dich mit einer Hand fest.",
+                "Steh aufrecht auf dem anderen Bein. Das Bein mit der Manschette ist leicht zur Seite geführt.",
+                "Zieh es langsam zum Standbein heran, gern ein Stück davor vorbei.",
+                "Lass es kontrolliert wieder nach außen zurückkommen. Danach die Seite wechseln.",
+            ),
+            tip = "Gut festhalten, du stehst auf einem Bein. Der Oberkörper bleibt gerade und das Becken ruhig.",
+            settings = listOf("Höhe der Rolle", WEIGHT),
+        ),
+        Exercise(
+            id = "trizeps_kh", name = "Trizepsstrecken mit Kurzhantel", aka = "Kickback", category = HANTELN,
+            primary = listOf(TRIZEPS),
+            steps = listOf(
+                "Stütz dich mit einem Knie und einer Hand auf der Bank ab. Der Rücken ist gerade.",
+                "Die andere Hand hält die Hantel. Der Oberarm liegt eng am Körper, der Ellenbogen ist gebeugt.",
+                "Streck den Arm langsam nach hinten, bis er fast gerade ist.",
+                "Beug ihn kontrolliert wieder. Danach die Seite wechseln.",
+            ),
+            tip = "Nur der Unterarm bewegt sich, der Oberarm bleibt ruhig am Körper. Ein leichtes Gewicht reicht.",
+            settings = listOf("Gewicht"),
+        ),
+        Exercise(
             id = "bizepscurl", name = "Bizepscurl mit Kurzhanteln", aka = "Curl", category = HANTELN,
             primary = listOf(BIZEPS), secondary = listOf(UNTERARME),
             steps = listOf(
@@ -411,6 +447,16 @@ object Catalog {
                 "Drück dich wieder weg.",
             ),
             tip = "Der Körper bleibt gerade wie ein Brett. Je weiter weg die Füße, desto schwerer.",
+        ),
+        Exercise(
+            id = "wadenheben_stufe", name = "Wadenheben auf der Stufe", aka = "Calf Raise an der Treppe", category = OHNE,
+            primary = listOf(WADEN),
+            steps = listOf(
+                "Stell dich mit den Fußballen auf eine Stufe, die Fersen ragen über die Kante. Halt dich am Geländer oder an der Wand fest.",
+                "Drück dich langsam auf die Zehenspitzen hoch.",
+                "Senk die Fersen kontrolliert unter die Kante ab.",
+            ),
+            tip = "Gut festhalten, damit du sicher stehst. Die Knie bleiben leicht gebeugt. Zum Üben geht auch ein Bein im Wechsel.",
         ),
         Exercise(
             id = "crunch", name = "Bauchpresse (Crunch)", aka = "Crunch", category = OHNE,
