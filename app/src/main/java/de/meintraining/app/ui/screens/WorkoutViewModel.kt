@@ -8,24 +8,36 @@ import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
-import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import de.meintraining.app.TrainingApp
+import de.meintraining.app.catalog.Exercise
 import de.meintraining.app.catalog.Kind
 import de.meintraining.app.data.MachineSettings
-import de.meintraining.app.data.Plan
-import de.meintraining.app.data.PlanItem
+import de.meintraining.app.workout.Session
+import de.meintraining.app.workout.SessionStore
+import de.meintraining.app.workout.Workout
+import de.meintraining.app.workout.WorkoutItem
+import de.meintraining.app.workout.bringForward
+import de.meintraining.app.workout.itemsOf
+import de.meintraining.app.workout.setKey
+import de.meintraining.app.workout.swap
+import de.meintraining.app.workout.withSet
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -45,52 +57,88 @@ sealed interface WorkoutTimer {
 }
 
 /**
- * Where she is in the workout. Position, ticked sets and the start time live in the
- * saved state, so they survive the app being closed in the background (for example
- * while the camera is open). Running timers do not; she just taps again.
+ * The running workout. It lives as long as the app is open, not just as long as the
+ * workout screen, so she can minimise it and look something up; it is also saved on
+ * every change and survives the app being closed. Running timers do not survive that;
+ * she just taps again.
  */
-class WorkoutViewModel(
-    private val app: TrainingApp,
-    planId: Long,
-    private val state: SavedStateHandle,
-) : ViewModel() {
+@OptIn(ExperimentalCoroutinesApi::class)
+class WorkoutViewModel(private val app: TrainingApp) : ViewModel() {
 
     private val repo = app.repository
+    private val store = SessionStore(app)
 
-    val plan: StateFlow<Plan?> = repo.plan(planId).stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    private val _session = MutableStateFlow(store.load()?.takeUnless { it.isStale() })
+    /** Null when no workout is running. Known at once, unlike [workout], which waits for the database. */
+    val session: StateFlow<Session?> = _session.asStateFlow()
+
+    val workout: StateFlow<Workout?> = combine(_session, repo.plans, repo.exercises) { s, plans, all ->
+        val plan = plans.firstOrNull { it.id == s?.planId }
+        if (s == null || plan == null) return@combine null
+        val exercises = all.associateBy { it.id }
+        Workout(s, plan.name, s.itemsOf(plan, exercises), exercises)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
     val settings: StateFlow<Map<String, MachineSettings>> =
         repo.settings.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
-
-    val index: StateFlow<Int> = state.getStateFlow(KEY_INDEX, 0)
-    val done: StateFlow<ArrayList<String>> = state.getStateFlow(KEY_DONE, arrayListOf())
-    val finished: StateFlow<Boolean> = state.getStateFlow(KEY_FINISHED, false)
-
-    private val startedAt: Long = state[KEY_STARTED] ?: System.currentTimeMillis().also { state[KEY_STARTED] = it }
 
     private val _timer = MutableStateFlow<WorkoutTimer?>(null)
     val timer: StateFlow<WorkoutTimer?> = _timer.asStateFlow()
     private var timerJob: Job? = null
 
+    init {
+        // The plan was deleted while its workout was minimised.
+        viewModelScope.launch {
+            _session.map { it?.planId }.distinctUntilChanged()
+                .flatMapLatest { id -> if (id == null) emptyFlow() else repo.plan(id) }
+                .collect { if (it == null) end() }
+        }
+    }
+
+    fun start(planId: Long) {
+        stopTimer()
+        val now = System.currentTimeMillis()
+        store.save(Session(planId, startedAt = now).also { _session.value = it })
+    }
+
+    /** Leaves the workout for good. */
+    fun end() {
+        stopTimer()
+        _session.value = null
+        store.save(null)
+    }
+
+    /** Forgets a workout that was minimised hours ago and never ended. */
+    fun dropIfStale() {
+        if (_session.value?.isStale() == true) end()
+    }
+
+    private fun Session.isStale() = System.currentTimeMillis() - touchedAt > STALE_AFTER_MS
+
+    private fun update(change: (Session) -> Session) {
+        val s = _session.value ?: return
+        val new = change(s).copy(touchedAt = System.currentTimeMillis())
+        _session.value = new
+        store.save(new)
+    }
+
     private val tones: ToneGenerator? by lazy {
         runCatching { ToneGenerator(AudioManager.STREAM_NOTIFICATION, 90) }.getOrNull()
     }
 
-    fun isDone(itemId: Long, set: Int) = key(itemId, set) in done.value
+    private fun isDone(itemId: Long, set: Int) = _session.value?.done?.containsKey(setKey(itemId, set)) == true
 
-    fun doneSets(item: PlanItem): Int = (0 until item.sets).count { isDone(item.id, it) }
-
-    fun isComplete(item: PlanItem): Boolean =
-        if (item.exercise.kind == Kind.CARDIO) isDone(item.id, 0) else doneSets(item) >= item.sets
+    private fun doneSets(item: WorkoutItem): Int = (0 until item.setCount).count { isDone(item.id, it) }
 
     /** Tap on a set circle. */
-    fun tapSet(item: PlanItem, set: Int) {
+    fun tapSet(item: WorkoutItem, set: Int) {
         if (isDone(item.id, set)) {
-            setDone(item.id, set, false)
+            setDone(item, set, false)
             return
         }
         when (item.exercise.kind) {
             Kind.REPS -> {
-                setDone(item.id, set, true)
+                setDone(item, set, true)
                 afterSet(item)
             }
             Kind.HOLD -> startHold(item, set)
@@ -98,8 +146,9 @@ class WorkoutViewModel(
         }
     }
 
-    private fun afterSet(item: PlanItem) {
-        if (doneSets(item) < item.sets && item.restSeconds > 0) startRest(item.restSeconds)
+    private fun afterSet(item: WorkoutItem) {
+        val rest = item.planned.restSeconds
+        if (doneSets(item) < item.setCount && rest > 0) startRest(rest)
         else if (_timer.value is WorkoutTimer.Rest) stopTimer()
     }
 
@@ -111,18 +160,18 @@ class WorkoutViewModel(
         }
     }
 
-    private fun startHold(item: PlanItem, set: Int) {
-        val total = item.amount * 1000L
+    private fun startHold(item: WorkoutItem, set: Int) {
+        val total = item.item.amount * 1000L
         run(WorkoutTimer.Hold(item.id, set, now() + total, total), total) {
             _timer.value = null
-            setDone(item.id, set, true)
+            setDone(item, set, true)
             alert()
             afterSet(item)
         }
     }
 
     /** Start, pause or continue the countdown of a cardio exercise. */
-    fun cardioStartPause(item: PlanItem) {
+    fun cardioStartPause(item: WorkoutItem) {
         val t = _timer.value
         if (t is WorkoutTimer.Cardio && t.itemId == item.id) {
             if (t.running) {
@@ -132,22 +181,22 @@ class WorkoutViewModel(
                 runCardio(item, t.remainingMs, t.totalMs)
             }
         } else {
-            val total = item.amount * 60_000L
+            val total = item.item.amount * 60_000L
             runCardio(item, total, total)
         }
     }
 
-    private fun runCardio(item: PlanItem, remaining: Long, total: Long) {
+    private fun runCardio(item: WorkoutItem, remaining: Long, total: Long) {
         run(WorkoutTimer.Cardio(item.id, now() + remaining, remaining, true, total), remaining) {
             _timer.value = null
-            setDone(item.id, 0, true)
+            setDone(item, 0, true)
             alert()
         }
     }
 
-    fun toggleCardioDone(item: PlanItem) {
+    fun toggleCardioDone(item: WorkoutItem) {
         val nowDone = !isDone(item.id, 0)
-        setDone(item.id, 0, nowDone)
+        setDone(item, 0, nowDone)
         val t = _timer.value
         if (nowDone && t is WorkoutTimer.Cardio && t.itemId == item.id) stopTimer()
     }
@@ -157,22 +206,41 @@ class WorkoutViewModel(
         _timer.value = null
     }
 
-    fun goTo(newIndex: Int) {
-        // A rest keeps running when she walks to the next machine; holds and cardio stop.
+    fun goTo(index: Int) {
+        val item = workout.value?.items?.getOrNull(index) ?: return
+        stopExerciseTimer()
+        update { it.copy(currentId = item.id) }
+    }
+
+    /** The current machine is occupied: do [exercise] instead, only today. */
+    fun swapCurrent(exercise: Exercise) {
+        val item = workout.value?.current ?: return
+        stopExerciseTimer()
+        update { it.swap(item, exercise) }
+    }
+
+    /** The current machine is occupied: do the next exercise first and come back to it. */
+    fun bringNextForward() {
+        val w = workout.value ?: return
+        stopExerciseTimer()
+        update { w.copy(session = it).bringForward() }
+    }
+
+    /** A rest keeps running when she walks to the next machine; holds and cardio stop. */
+    private fun stopExerciseTimer() {
         if (_timer.value !is WorkoutTimer.Rest) stopTimer()
-        state[KEY_INDEX] = newIndex
     }
 
     fun finish() {
         stopTimer()
-        state[KEY_ENDED] = System.currentTimeMillis()
-        state[KEY_FINISHED] = true
+        update { it.copy(endedAt = System.currentTimeMillis()) }
     }
 
     /** Minutes from the start until "Training beenden" (or until now, while still training). */
     fun minutesSoFar(): Int {
-        val end: Long = state[KEY_ENDED] ?: System.currentTimeMillis()
-        return ((end - startedAt) / 60_000).toInt().coerceAtLeast(1)
+        val s = _session.value ?: return 1
+        val end = s.endedAt ?: System.currentTimeMillis()
+        return ((end - s.startedAt) / 60_000).toInt().coerceAtLeast(1)
     }
 
     private fun run(timer: WorkoutTimer, durationMs: Long, onEnd: () -> Unit) {
@@ -184,16 +252,8 @@ class WorkoutViewModel(
         }
     }
 
-    private fun setDone(itemId: Long, set: Int, value: Boolean) {
-        val list = ArrayList(done.value)
-        val k = key(itemId, set)
-        if (value) {
-            if (k !in list) list += k
-        } else {
-            list -= k
-        }
-        state[KEY_DONE] = list
-    }
+    private fun setDone(item: WorkoutItem, set: Int, value: Boolean) =
+        update { it.withSet(item, set, value) }
 
     /** Buzz twice and beep, so she notices in a noisy gym. */
     private fun alert() {
@@ -213,21 +273,13 @@ class WorkoutViewModel(
         tones?.release()
     }
 
-    private fun key(itemId: Long, set: Int) = "$itemId:$set"
-
     companion object {
-        private const val KEY_INDEX = "index"
-        private const val KEY_DONE = "done"
-        private const val KEY_FINISHED = "finished"
-        private const val KEY_STARTED = "startedAt"
-        private const val KEY_ENDED = "endedAt"
+        private const val STALE_AFTER_MS = 6 * 60 * 60_000L
 
         fun now() = SystemClock.elapsedRealtime()
 
-        fun factory(planId: Long) = viewModelFactory {
-            initializer {
-                WorkoutViewModel(this[APPLICATION_KEY] as TrainingApp, planId, createSavedStateHandle())
-            }
+        val factory = viewModelFactory {
+            initializer { WorkoutViewModel(this[APPLICATION_KEY] as TrainingApp) }
         }
     }
 }

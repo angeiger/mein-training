@@ -45,7 +45,7 @@ import java.util.Calendar
 import kotlinx.coroutines.launch
 
 @Composable
-fun PlansScreen(onStart: (Long) -> Unit, onEdit: (Long) -> Unit) {
+fun PlansScreen(runningPlanId: Long?, onStart: (Long) -> Unit, onEdit: (Long) -> Unit) {
     val repo = rememberRepository()
     val plans by repo.plans.collectAsStateWithLifecycle(initialValue = null)
     var showNew by rememberSaveable { mutableStateOf(false) }
@@ -76,7 +76,7 @@ fun PlansScreen(onStart: (Long) -> Unit, onEdit: (Long) -> Unit) {
             }
         }
         items(list.orEmpty(), key = { it.id }) { plan ->
-            PlanCard(plan, onStart = { onStart(plan.id) }, onEdit = { onEdit(plan.id) })
+            PlanCard(plan, running = plan.id == runningPlanId, onStart = { onStart(plan.id) }, onEdit = { onEdit(plan.id) })
         }
         item {
             BigOutlinedButton("Neuen Plan anlegen", onClick = { showNew = true }, icon = Icons.Filled.Add)
@@ -95,7 +95,7 @@ fun PlansScreen(onStart: (Long) -> Unit, onEdit: (Long) -> Unit) {
 }
 
 @Composable
-private fun PlanCard(plan: Plan, onStart: () -> Unit, onEdit: () -> Unit) {
+private fun PlanCard(plan: Plan, running: Boolean, onStart: () -> Unit, onEdit: () -> Unit) {
     SectionCard {
         Text(plan.name, style = MaterialTheme.typography.headlineSmall)
         val count = plan.items.size
@@ -122,7 +122,7 @@ private fun PlanCard(plan: Plan, onStart: () -> Unit, onEdit: () -> Unit) {
             }
         }
         if (count > 0) {
-            BigButton("Training starten", onClick = onStart, icon = Icons.Filled.PlayArrow)
+            BigButton(if (running) "Training fortsetzen" else "Training starten", onClick = onStart, icon = Icons.Filled.PlayArrow)
         }
         BigOutlinedButton(if (count == 0) "Übungen hinzufügen" else "Plan bearbeiten", onClick = onEdit, icon = Icons.Filled.Edit)
     }

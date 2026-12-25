@@ -1,13 +1,15 @@
 package de.meintraining.app.ui
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ListAlt
 import androidx.compose.material.icons.filled.AccessibilityNew
 import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.automirrored.filled.ListAlt
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -16,12 +18,20 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -32,22 +42,35 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import de.meintraining.app.TrainingApp
 import de.meintraining.app.data.Repository
+import de.meintraining.app.ui.components.ConfirmDialog
+import de.meintraining.app.ui.components.WorkoutBar
 import de.meintraining.app.ui.screens.CatalogScreen
 import de.meintraining.app.ui.screens.CustomExerciseScreen
 import de.meintraining.app.ui.screens.ExerciseDetailScreen
 import de.meintraining.app.ui.screens.ExercisePickerScreen
-import de.meintraining.app.ui.screens.MusclesScreen
 import de.meintraining.app.ui.screens.MediaViewerScreen
+import de.meintraining.app.ui.screens.MusclesScreen
 import de.meintraining.app.ui.screens.PlanEditScreen
 import de.meintraining.app.ui.screens.PlansScreen
 import de.meintraining.app.ui.screens.SettingsEditScreen
+import de.meintraining.app.ui.screens.StretchScreen
+import de.meintraining.app.ui.screens.StudioScreen
+import de.meintraining.app.ui.screens.StudioStop
+import de.meintraining.app.ui.screens.StudioTraining
 import de.meintraining.app.ui.screens.WorkoutScreen
+import de.meintraining.app.ui.screens.WorkoutViewModel
 
 private enum class Tab(val route: String, val label: String, val icon: ImageVector) {
     TRAINING("training", "Training", Icons.Filled.FitnessCenter),
     EXERCISES("uebungen", "Übungen", Icons.AutoMirrored.Filled.ListAlt),
     MUSCLES("muskeln", "Muskeln", Icons.Filled.AccessibilityNew),
+    STUDIO("studio", "Studio", Icons.Filled.Map),
 }
+
+private const val WORKOUT = "workout"
+
+/** Full-screen media and the settings editor are part of the workout; no bar there. */
+private val WITHOUT_BAR = setOf(WORKOUT, "einstellungen/{id}", "medien/{id}?start={start}")
 
 @Composable
 fun rememberRepository(): Repository = (LocalContext.current.applicationContext as TrainingApp).repository
@@ -59,8 +82,34 @@ fun AppNavigation() {
     val route = entry?.destination?.route
     val showTabs = Tab.entries.any { it.route == route }
 
+    // Created here, not in the workout screen: the workout belongs to the whole app.
+    val vm: WorkoutViewModel = viewModel(factory = WorkoutViewModel.factory)
+    val session by vm.session.collectAsStateWithLifecycle()
+    val workout by vm.workout.collectAsStateWithLifecycle()
+    val timer by vm.timer.collectAsStateWithLifecycle()
+    val running = workout?.takeUnless { it.finished }
+    var replaceWith by rememberSaveable { mutableStateOf<Long?>(null) }
+
+    val openWorkout = { nav.navigate(WORKOUT) { launchSingleTop = true } }
+    val leaveWorkout = { if (nav.currentDestination?.route == WORKOUT) nav.popBackStack() }
+
+    LifecycleResumeEffect(vm) {
+        vm.dropIfStale()
+        onPauseOrDispose {}
+    }
+    // The phone must not lock itself between two sets or on the way to the next machine.
+    KeepScreenOn(running != null && (route == WORKOUT || route == Tab.STUDIO.route))
+
     Scaffold(
-        bottomBar = { if (showTabs) TabBar(nav, route) },
+        bottomBar = {
+            Column {
+                if (running != null && route !in WITHOUT_BAR) {
+                    // Above the tabs, or alone at the very bottom of the screen.
+                    WorkoutBar(running, timer, onOpen = openWorkout, inset = !showTabs)
+                }
+                if (showTabs) TabBar(nav, route)
+            }
+        },
     ) { padding ->
         NavHost(
             navController = nav,
@@ -71,7 +120,16 @@ fun AppNavigation() {
         ) {
             composable(Tab.TRAINING.route) {
                 PlansScreen(
-                    onStart = { nav.navigate("workout/$it") },
+                    runningPlanId = session?.planId,
+                    onStart = { id ->
+                        val current = session?.planId
+                        if (current != null && current != id) {
+                            replaceWith = id
+                        } else {
+                            if (current == null) vm.start(id)
+                            openWorkout()
+                        }
+                    },
                     onEdit = { nav.navigate("plan/$it") },
                 )
             }
@@ -82,7 +140,26 @@ fun AppNavigation() {
                 )
             }
             composable(Tab.MUSCLES.route) {
-                MusclesScreen(onOpenExercise = { nav.navigate("uebung/$it") })
+                MusclesScreen(
+                    onOpenExercise = { nav.navigate("uebung/$it") },
+                    onOpenStretch = { nav.navigate("dehnen/$it") },
+                )
+            }
+            composable("dehnen/{id}") {
+                StretchScreen(stretchId = it.arguments!!.getString("id")!!, onBack = { nav.popBackStack() })
+            }
+            composable(Tab.STUDIO.route) {
+                StudioScreen(
+                    training = running?.let { w ->
+                        StudioTraining(w.items.map { StudioStop(it.exercise, w.isComplete(it)) }, w.index)
+                    },
+                    onOpenExercise = { nav.navigate("uebung/$it") },
+                    onResume = openWorkout,
+                    onStartNext = { index ->
+                        vm.goTo(index)
+                        openWorkout()
+                    },
+                )
             }
             composable("plan/{planId}", listOf(navArgument("planId") { type = NavType.LongType })) {
                 val planId = it.arguments!!.getLong("planId")
@@ -146,15 +223,50 @@ fun AppNavigation() {
                     onBack = { nav.popBackStack() },
                 )
             }
-            composable("workout/{planId}", listOf(navArgument("planId") { type = NavType.LongType })) {
+            composable(WORKOUT) {
                 WorkoutScreen(
-                    planId = it.arguments!!.getLong("planId"),
-                    onExit = { nav.popBackStack() },
+                    vm = vm,
+                    onLeave = { leaveWorkout() },
+                    onShowMap = {
+                        leaveWorkout()
+                        openTab(nav, Tab.STUDIO)
+                    },
                     onEditSettings = { id -> nav.navigate("einstellungen/$id") },
                     onShowMedia = { id, index -> nav.navigate("medien/$id?start=$index") },
                 )
             }
         }
+    }
+
+    replaceWith?.let { id ->
+        ConfirmDialog(
+            title = "Es läuft noch ein Training",
+            text = "„${workout?.planName.orEmpty()}“ ist noch nicht beendet. Möchtest du es beenden und das neue Training starten?",
+            confirm = "Neu starten",
+            onConfirm = {
+                replaceWith = null
+                vm.start(id)
+                openWorkout()
+            },
+            onDismiss = { replaceWith = null },
+        )
+    }
+}
+
+@Composable
+private fun KeepScreenOn(on: Boolean) {
+    val view = LocalView.current
+    DisposableEffect(view, on) {
+        view.keepScreenOn = on
+        onDispose { view.keepScreenOn = false }
+    }
+}
+
+private fun openTab(nav: NavHostController, tab: Tab) {
+    nav.navigate(tab.route) {
+        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
     }
 }
 
@@ -164,13 +276,7 @@ private fun TabBar(nav: NavHostController, route: String?) {
         for (tab in Tab.entries) {
             NavigationBarItem(
                 selected = route == tab.route,
-                onClick = {
-                    nav.navigate(tab.route) {
-                        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
-                },
+                onClick = { openTab(nav, tab) },
                 icon = { Icon(tab.icon, contentDescription = null, modifier = Modifier.size(30.dp)) },
                 label = { Text(tab.label, style = MaterialTheme.typography.labelLarge) },
                 alwaysShowLabel = true,

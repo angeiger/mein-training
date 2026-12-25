@@ -33,7 +33,6 @@ import androidx.compose.ui.unit.dp
 import de.meintraining.app.catalog.Kind
 import de.meintraining.app.catalog.Muscle
 import de.meintraining.app.data.MachineSettings
-import de.meintraining.app.data.PlanItem
 import de.meintraining.app.stats.formatKilograms
 import de.meintraining.app.stats.kilograms
 import de.meintraining.app.ui.components.BigButton
@@ -43,6 +42,8 @@ import de.meintraining.app.ui.theme.Accent
 import de.meintraining.app.ui.theme.AccentLight
 import de.meintraining.app.ui.theme.Teal
 import de.meintraining.app.ui.theme.TealLight
+import de.meintraining.app.workout.Workout
+import de.meintraining.app.workout.setKey
 
 /** What a finished workout achieved. */
 class WorkoutStats(
@@ -55,30 +56,31 @@ class WorkoutStats(
     val secondary: Set<Muscle>,
 )
 
-fun workoutStats(items: List<PlanItem>, done: List<String>, settings: Map<String, MachineSettings>, minutes: Int): WorkoutStats {
-    fun setsDone(item: PlanItem) =
-        if (item.exercise.kind == Kind.CARDIO) (if ("${item.id}:0" in done) 1 else 0)
-        else (0 until item.sets).count { "${item.id}:$it" in done }
-
+fun workoutStats(workout: Workout, settings: Map<String, MachineSettings>, minutes: Int): WorkoutStats {
+    // Each ticked set with the exercise it was really done with: she may have changed
+    // to a substitute halfway through.
+    val sets = workout.items.flatMap { item ->
+        (0 until item.setCount).mapNotNull { set ->
+            workout.done[setKey(item.id, set)]?.let(workout.exercises::get)?.let { item to it }
+        }
+    }
     // Only strength work counts for the body map: warming up on the bike or the
     // stairs uses the legs too, but that is not what she trained today.
-    val trained = items.filter { setsDone(it) > 0 && it.exercise.kind != Kind.CARDIO }
-    val moved = items.filter { it.exercise.kind == Kind.REPS }.sumOf { item ->
-        val perRep = settings[item.exercise.id]?.filled.orEmpty()
+    val trained = sets.map { it.second }.filter { it.kind != Kind.CARDIO }.distinctBy { it.id }
+    val moved = sets.filter { it.second.kind == Kind.REPS }.sumOf { (item, exercise) ->
+        val perRep = settings[exercise.id]?.filled.orEmpty()
             .map { kilograms(it.label, it.value) }
             .firstOrNull { it > 0 } ?: 0.0
-        setsDone(item) * item.amount * perRep
+        item.amountFor(exercise) * perRep
     }
-    val primary = trained.flatMap { it.exercise.primary }.toSet()
+    val primary = trained.flatMap { it.primary }.toSet()
     return WorkoutStats(
-        completed = items.count { item ->
-            if (item.exercise.kind == Kind.CARDIO) setsDone(item) > 0 else setsDone(item) >= item.sets
-        },
-        total = items.size,
+        completed = workout.items.count { workout.isComplete(it) },
+        total = workout.items.size,
         minutes = minutes,
         movedKg = moved,
         primary = primary,
-        secondary = trained.flatMap { it.exercise.secondary }.toSet() - primary,
+        secondary = trained.flatMap { it.secondary }.toSet() - primary,
     )
 }
 

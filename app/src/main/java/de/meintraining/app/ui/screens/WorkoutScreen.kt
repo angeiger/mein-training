@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,11 +27,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Timer
@@ -45,7 +48,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -58,21 +60,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
+import de.meintraining.app.catalog.Category
 import de.meintraining.app.catalog.Kind
 import de.meintraining.app.data.MachineSettings
 import de.meintraining.app.data.PlanItem
 import de.meintraining.app.ui.NoInsets
 import de.meintraining.app.ui.components.BigButton
+import de.meintraining.app.ui.components.BigOutlinedButton
 import de.meintraining.app.ui.components.ConfirmDialog
 import de.meintraining.app.ui.components.ExerciseAnimation
 import de.meintraining.app.ui.components.MediaStrip
@@ -84,48 +88,53 @@ import de.meintraining.app.ui.theme.DoneLight
 import de.meintraining.app.ui.theme.Line
 import de.meintraining.app.ui.theme.Teal
 import de.meintraining.app.ui.theme.TealLight
+import de.meintraining.app.ui.theme.TipYellow
 import kotlinx.coroutines.delay
 
 @Composable
 fun WorkoutScreen(
-    planId: Long,
-    onExit: () -> Unit,
+    vm: WorkoutViewModel,
+    /** Leaves the screen; the workout goes on unless it was ended. */
+    onLeave: () -> Unit,
+    onShowMap: () -> Unit,
     onEditSettings: (String) -> Unit,
     onShowMedia: (String, Int) -> Unit,
 ) {
-    val vm: WorkoutViewModel = viewModel(factory = WorkoutViewModel.factory(planId))
-    val plan by vm.plan.collectAsStateWithLifecycle()
+    val session by vm.session.collectAsStateWithLifecycle()
+    val workout by vm.workout.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
-    val index by vm.index.collectAsStateWithLifecycle()
-    val done by vm.done.collectAsStateWithLifecycle()
-    val finished by vm.finished.collectAsStateWithLifecycle()
     val timer by vm.timer.collectAsStateWithLifecycle()
     var askExit by rememberSaveable { mutableStateOf(false) }
+    var showBusy by rememberSaveable { mutableStateOf(false) }
 
-    // The phone must not lock itself between two sets.
-    val view = LocalView.current
-    DisposableEffect(view) {
-        view.keepScreenOn = true
-        onDispose { view.keepScreenOn = false }
+    // Ended, or its plan was deleted. The only way out besides minimising.
+    if (session == null) {
+        LaunchedEffect(Unit) { onLeave() }
+        return
     }
-
-    val items = plan?.items ?: return
-    if (finished || items.isEmpty()) {
+    val w = workout ?: return
+    val item = w.current
+    if (w.finished || item == null) {
+        BackHandler(onBack = vm::end)
         WorkoutSummary(
-            stats = workoutStats(items, done, settings, vm.minutesSoFar()),
-            onClose = onExit,
+            stats = workoutStats(w, settings, vm.minutesSoFar()),
+            onClose = vm::end,
         )
         return
     }
-    BackHandler { askExit = true }
+    // "Back" must never throw away a workout.
+    BackHandler(onBack = onLeave)
 
-    val i = index.coerceIn(items.indices)
-    val item = items[i]
-    val last = i == items.lastIndex
+    val i = w.index
+    val done = w.done
+    val last = i == w.items.lastIndex
+    val complete = w.isComplete(item)
 
     Scaffold(
         contentWindowInsets = NoInsets,
-        topBar = { ProgressBar(i, items.size, onClose = { askExit = true }) },
+        topBar = {
+            ProgressBar(i, w.items.size, w.next?.exercise?.name, onMinimise = onLeave, onClose = { askExit = true })
+        },
         bottomBar = {
             Surface(color = Color.White, shadowElevation = 10.dp) {
                 Column {
@@ -148,7 +157,7 @@ fun WorkoutScreen(
                         Button(
                             onClick = { if (last) vm.finish() else vm.goTo(i + 1) },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = if (isComplete(item, done)) Done else MaterialTheme.colorScheme.primary,
+                                containerColor = if (complete) Done else MaterialTheme.colorScheme.primary,
                             ),
                             modifier = Modifier
                                 .weight(1.4f)
@@ -176,6 +185,16 @@ fun WorkoutScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Text(item.exercise.name, style = MaterialTheme.typography.headlineMedium)
+                item.substitute?.let {
+                    SubstituteNote(item.planned.exercise.name, onUndo = { vm.swapCurrent(item.planned.exercise) })
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    // Nothing can be occupied when no equipment is needed.
+                    if (item.exercise.category != Category.OHNE && !complete) {
+                        SmallAction("Gerät besetzt", Icons.Filled.Block, Modifier.weight(1.4f)) { showBusy = true }
+                    }
+                    SmallAction("Karte", Icons.Filled.Map, Modifier.weight(1f), onClick = onShowMap)
+                }
                 MachineCard(
                     settings = settings[item.exercise.id] ?: MachineSettings(),
                     onEdit = { onEditSettings(item.exercise.id) },
@@ -183,64 +202,120 @@ fun WorkoutScreen(
                 )
                 // Sets before the animation: the rest timer at the bottom must not cover them.
                 if (item.exercise.kind == Kind.CARDIO) {
-                    CardioCard(item, done, timer, onStartPause = { vm.cardioStartPause(item) }, onToggleDone = { vm.toggleCardioDone(item) })
+                    CardioCard(item.item, done, timer, onStartPause = { vm.cardioStartPause(item) }, onToggleDone = { vm.toggleCardioDone(item) })
                 } else {
-                    SetsCard(item, done, timer, onTap = { set -> vm.tapSet(item, set) })
+                    SetsCard(item.item, done, timer, onTap = { set -> vm.tapSet(item, set) })
+                }
+                if (complete && !last) {
+                    BigOutlinedButton("Wo ist das nächste Gerät?", onClick = onShowMap, icon = Icons.Filled.Map)
                 }
                 ExerciseAnimation(item.exercise, height = 200.dp)
-                if (item.exercise.steps.isNotEmpty()) HowTo(item)
+                if (item.exercise.steps.isNotEmpty()) HowTo(item.item)
             }
         }
+    }
+
+    if (showBusy) {
+        BusySheet(
+            workout = w,
+            onSwap = {
+                showBusy = false
+                vm.swapCurrent(it)
+            },
+            onBringForward = {
+                showBusy = false
+                vm.bringNextForward()
+            },
+            onDismiss = { showBusy = false },
+        )
     }
 
     if (askExit) {
         ConfirmDialog(
             title = "Training beenden?",
-            text = "Du kannst den Plan jederzeit wieder von vorne starten.",
+            text = "Wenn du nur etwas nachsehen möchtest, tippe auf „Minimieren“. Dann läuft das Training weiter.",
             confirm = "Beenden",
             dismiss = "Weiter trainieren",
             onConfirm = {
                 askExit = false
-                onExit()
+                vm.end()
             },
             onDismiss = { askExit = false },
         )
     }
 }
 
-private fun isComplete(item: PlanItem, done: List<String>): Boolean =
-    if (item.exercise.kind == Kind.CARDIO) "${item.id}:0" in done
-    else (0 until item.sets).all { "${item.id}:$it" in done }
-
 @Composable
-private fun ProgressBar(index: Int, total: Int, onClose: () -> Unit) {
+private fun ProgressBar(index: Int, total: Int, next: String?, onMinimise: () -> Unit, onClose: () -> Unit) {
     Column(
         Modifier
             .background(MaterialTheme.colorScheme.background)
-            .padding(start = 16.dp, end = 8.dp, top = 8.dp),
+            .padding(horizontal = 16.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "Übung ${index + 1} von $total",
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f),
-            )
-            TextButton(onClick = onClose, modifier = Modifier.heightIn(min = 52.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton(onClick = onMinimise, modifier = Modifier.heightIn(min = 52.dp), contentPadding = PaddingValues(end = 12.dp)) {
+                Icon(Icons.Filled.ExpandMore, contentDescription = null, modifier = Modifier.size(28.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Minimieren", style = MaterialTheme.typography.labelLarge)
+            }
+            TextButton(onClick = onClose, modifier = Modifier.heightIn(min = 52.dp), contentPadding = PaddingValues(start = 12.dp)) {
                 Icon(Icons.Filled.Close, contentDescription = null)
                 Spacer(Modifier.width(4.dp))
                 Text("Beenden", style = MaterialTheme.typography.labelLarge)
             }
         }
+        Text("Übung ${index + 1} von $total", style = MaterialTheme.typography.titleMedium)
         LinearProgressIndicator(
             progress = { (index + 1) / total.toFloat() },
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(end = 8.dp)
+                .padding(top = 4.dp)
                 .height(10.dp)
                 .clip(RoundedCornerShape(5.dp)),
             trackColor = Line,
             drawStopIndicator = {},
         )
+        if (next != null) {
+            Text(
+                "Danach: $next",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SmallAction(text: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = 56.dp),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White),
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+    ) {
+        Icon(icon, contentDescription = null)
+        Spacer(Modifier.width(8.dp))
+        Text(text, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+/** Shown while a substitute replaces the planned exercise. */
+@Composable
+private fun SubstituteNote(planned: String, onUndo: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(TipYellow)
+            .padding(start = 16.dp, end = 16.dp, top = 10.dp),
+    ) {
+        Text("Heute als Ersatz für: $planned", style = MaterialTheme.typography.bodyLarge)
+        TextButton(onClick = onUndo, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(0.dp)) {
+            Text("Gerät ist wieder frei – zurücktauschen", style = MaterialTheme.typography.labelLarge)
+        }
     }
 }
 
@@ -287,7 +362,7 @@ private fun MachineCard(settings: MachineSettings, onEdit: () -> Unit, onShowMed
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SetsCard(item: PlanItem, done: List<String>, timer: WorkoutTimer?, onTap: (Int) -> Unit) {
+private fun SetsCard(item: PlanItem, done: Map<String, String>, timer: WorkoutTimer?, onTap: (Int) -> Unit) {
     val kind = item.exercise.kind
     val count = (0 until item.sets).count { "${item.id}:$it" in done }
     SectionCard {
@@ -350,7 +425,7 @@ private fun SetCircle(number: Int, done: Boolean, active: Boolean, onClick: () -
 @Composable
 private fun CardioCard(
     item: PlanItem,
-    done: List<String>,
+    done: Map<String, String>,
     timer: WorkoutTimer?,
     onStartPause: () -> Unit,
     onToggleDone: () -> Unit,
@@ -467,7 +542,7 @@ private fun HowTo(item: PlanItem) {
 
 /** Milliseconds left until [endsAt], updated a few times per second; null when not counting. */
 @Composable
-private fun rememberRemaining(endsAt: Long?): Long? {
+internal fun rememberRemaining(endsAt: Long?): Long? {
     if (endsAt == null) return null
     var now by remember { mutableLongStateOf(WorkoutViewModel.now()) }
     LaunchedEffect(endsAt) {
@@ -480,7 +555,7 @@ private fun rememberRemaining(endsAt: Long?): Long? {
     return (endsAt - now).coerceAtLeast(0)
 }
 
-private fun formatTime(ms: Long): String {
+internal fun formatTime(ms: Long): String {
     val total = ((ms + 999) / 1000).toInt()
     return "%d:%02d".format(total / 60, total % 60)
 }
