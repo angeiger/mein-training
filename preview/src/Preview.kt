@@ -1,8 +1,11 @@
+import de.meintraining.app.catalog.Muscle
+import de.meintraining.app.catalog.Stretches
 import de.meintraining.app.figure.Bounds
 import de.meintraining.app.musclemap.BodyMap
 import de.meintraining.app.musclemap.BodySide
 import de.meintraining.app.figure.Dot2
 import de.meintraining.app.figure.FigureRenderer
+import de.meintraining.app.figure.Motion
 import de.meintraining.app.figure.Motions
 import de.meintraining.app.figure.Part
 import de.meintraining.app.figure.Poly2
@@ -23,12 +26,14 @@ import javax.imageio.ImageIO
 /**
  * Writes contact sheets of the exercise animations (and the muscle map) to
  * build/previews, so the drawings can be checked by eye without a phone.
- * Arguments: exercise ids to render only those, or "muscles" for the body map.
+ * Arguments: exercise ids to render only those, "muscles" for the body map, or
+ * "stretches" (optionally followed by stretch ids) for the stretches.
  */
 fun main(args: Array<String>) {
     if (args.firstOrNull() == "debug") { debugSkeleton(args[1], args[2].toFloat()); return }
     if (args.firstOrNull() == "script") { renderScript(args[1]); return }
     if (args.firstOrNull() == "weights") { checkWeights(); return }
+    if (args.firstOrNull() == "stretches") { renderStretches(args.drop(1).toSet()); return }
     val set = args.toSet()
     if ("muscles" in set) renderMuscles()
     val ids = set - "muscles"
@@ -37,6 +42,18 @@ fun main(args: Array<String>) {
 
 fun renderFigures(only: Set<String>?) {
     val entries = Motions.all.entries.filter { only == null || it.key in only }
+    val name = if (only == null) "figures" else "figures-sel"
+    renderSheets(name, entries.map { Triple(it.key, it.value, setOf(Part.THIGH, Part.TORSO)) })
+}
+
+/** The stretches with their real highlights, after checking that no muscle is left out. */
+fun renderStretches(only: Set<String>) {
+    for (m in Muscle.entries) println("%-16s %s".format(m, Stretches.forMuscle(m).joinToString { it.name }.ifEmpty { "FEHLT" }))
+    val list = Stretches.all.filter { only.isEmpty() || it.id in only }
+    renderSheets(if (only.isEmpty()) "stretches" else "stretches-sel", list.map { Triple(it.id, it.motion, it.highlight) })
+}
+
+private fun renderSheets(name: String, entries: List<Triple<String, Motion, Set<Part>>>) {
     val tileW = 330
     val tileH = 260
     val ps = listOf(0f, 0.5f, 1f)
@@ -46,10 +63,10 @@ fun renderFigures(only: Set<String>?) {
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
         g.color = Color.WHITE
         g.fillRect(0, 0, img.width, img.height)
-        chunk.forEachIndexed { row, (id, motion) ->
+        chunk.forEachIndexed { row, (id, motion, highlight) ->
             val bounds = FigureRenderer.bounds(motion)
             ps.forEachIndexed { col, p ->
-                val shapes = FigureRenderer.frame(motion, p, setOf(Part.THIGH, Part.TORSO))
+                val shapes = FigureRenderer.frame(motion, p, highlight)
                 drawShapes(g, shapes, bounds, col * tileW, row * tileH, tileW, tileH)
                 g.color = Color.DARK_GRAY
                 g.font = Font("SansSerif", Font.BOLD, 13)
@@ -59,9 +76,9 @@ fun renderFigures(only: Set<String>?) {
             g.drawLine(0, row * tileH, img.width, row * tileH)
         }
         g.dispose()
-        val name = if (only == null) "figures-${page + 1}.png" else "figures-sel-${page + 1}.png"
-        ImageIO.write(img, "png", File(name))
-        println("wrote ${File(name).absolutePath}")
+        val file = File("$name-${page + 1}.png")
+        ImageIO.write(img, "png", file)
+        println("wrote ${file.absolutePath}")
     }
 }
 
