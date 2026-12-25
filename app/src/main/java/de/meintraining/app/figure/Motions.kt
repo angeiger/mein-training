@@ -1205,5 +1205,137 @@ object Motions {
                 }
             },
         ))
+
+        // ---- Kabelzug: Beine -----------------------------------------------------------------
+
+        // Standing on the left leg, holding the tower; the right leg, with the ankle strap,
+        // swings out to the side. The cable runs across in front of the standing leg to a
+        // low pulley on the left.
+        val cableHip = v(0, Body.STAND_H, Body.HIP_HALF)
+        val sideTower = v(24, 14, -64)
+        put("beinheben_kabel", Motion(
+            camera = Camera(66f, 10f),
+            captions = "Bein zur Seite heben – ausatmen" to "Langsam zurück – einatmen",
+            pose = { p ->
+                val a = rad(lerp(3f, 32f, p))
+                val ankle = cableHip + v(0, -cos(a), sin(a)) * 85f
+                Pose(
+                    pelvis = v(0, Body.STAND_H),
+                    hands = twoSided(
+                        Limb(v(10, 104, 24), v(-0.3, -1, 0.5)),
+                        Limb(v(12, 106, -50), v(-0.3, -1, -0.4)),
+                    ),
+                    feet = twoSided(Limb(ankle, v(1, 0, 0.1)), Limb(v(0, Body.ANKLE_H, -12))),
+                    footAngle = null to 0f,
+                )
+            },
+            props = { _, sk ->
+                val a = sk.ankle.first
+                buildList {
+                    add(Props.tube(v(40, 2, -64), v(40, 170, -64), 7f, bias = -30f))
+                    add(Props.tube(v(40, 106, -64), v(12, 106, -52), 4.5f, bias = -20f))
+                    add(Props.tube(v(40, 2, -64), v(40, 2, -30), 7f, bias = -60f))
+                    add(Cap(a - v(0, 3, 0), a + v(0, 3, 0), 7f, Palette.CONTROL, bias = 0.6f))
+                    add(Props.cable(a, sideTower))
+                    add(Props.pulley(sideTower))
+                    addAll(Props.stack(58f, z = -64f, lift = (a.z - 10f) / 45f, top = 170f))
+                }
+            },
+        ))
+
+        // The strapped right leg is next to the tower on the right and is pulled in front of
+        // the standing left leg.
+        val inTower = v(24, 14, 64)
+        put("beinheran_kabel", Motion(
+            camera = Camera(66f, 10f),
+            captions = "Bein heranziehen – ausatmen" to "Langsam öffnen – einatmen",
+            pose = { p ->
+                val out = rad(26f)
+                val start = cableHip + v(0, -cos(out), sin(out)) * 85f
+                val end = v(14, 24, -6)
+                Pose(
+                    pelvis = v(0, Body.STAND_H),
+                    hands = twoSided(
+                        Limb(v(12, 106, 50), v(-0.3, -1, 0.4)),
+                        Limb(v(10, 104, -24), v(-0.3, -1, -0.5)),
+                    ),
+                    feet = twoSided(Limb(lerp(start, end, ease(p)), v(1, 0, -0.1)), Limb(v(-4, Body.ANKLE_H, -12))),
+                    footAngle = null to 0f,
+                )
+            },
+            props = { p, sk ->
+                val a = sk.ankle.first
+                buildList {
+                    add(Props.tube(v(40, 2, 64), v(40, 170, 64), 7f, bias = -30f))
+                    add(Props.tube(v(40, 106, 64), v(12, 106, 52), 4.5f, bias = -20f))
+                    add(Props.tube(v(40, 2, 64), v(40, 2, 30), 7f, bias = -60f))
+                    add(Cap(a - v(0, 3, 0), a + v(0, 3, 0), 7f, Palette.CONTROL, bias = 0.6f))
+                    add(Props.cable(a, inTower))
+                    add(Props.pulley(inTower))
+                    addAll(Props.stack(58f, z = 64f, lift = p, top = 170f))
+                }
+            },
+        ))
+
+        // ---- Ohne Geräte: Waden ---------------------------------------------------------------
+
+        put("wadenheben_stufe", Motion(
+            camera = Camera(30f, 8f),
+            captions = "Auf die Zehen – ausatmen" to "Fersen langsam senken – einatmen",
+            timing = Timing.PingPong(forwardMs = 1200, backMs = 1600),
+            pose = { p ->
+                val ang = lerp(18f, -32f, p)
+                val toe = v(18, 12)
+                val ankle = toe - dirXY(ang) * (Body.FOOT - 4f)
+                val pelvis = v(ankle.x - 2f, ankle.y + 86f)
+                Pose(
+                    pelvis = pelvis,
+                    hands = pair(v(30, 103, 22), v(-0.2, -1, 0.5)),
+                    feet = pair(ankle.copy(z = 12f)),
+                    footAngle = ang to ang,
+                )
+            },
+            props = { _, _ ->
+                buildList {
+                    add(Box(v(24, 5, 0), v(36, 10, 56), PAD, bias = -30f))
+                    // Handrail with two posts, a little ahead of the step.
+                    add(Props.tube(v(44, 100, -26), v(44, 100, 26), 4.5f, bias = -20f))
+                    add(Props.tube(v(44, 10, -26), v(44, 100, -26), 4.5f, bias = -25f))
+                    add(Props.tube(v(44, 10, 26), v(44, 100, 26), 4.5f, bias = -25f))
+                }
+            },
+        ))
+
+        // ---- Kurzhantel: Trizeps -------------------------------------------------------------------
+
+        val kbPel = v(-12, 97)
+        val kbElbow = Body.shoulder(kbPel, 75f, R) + dirXY(188f) * Body.UPPER_ARM
+        put("trizeps_kh", Motion(
+            camera = Camera(30f, 16f),
+            captions = "Arm nach hinten strecken – ausatmen" to "Langsam beugen – einatmen",
+            pose = { p ->
+                val h = kbElbow + dirXY(lerp(-80f, -172f, p)) * Body.FOREARM
+                Pose(
+                    pelvis = kbPel, pitch = 75f,
+                    hands = twoSided(
+                        Limb(h.copy(z = 20f), via = kbElbow.copy(z = 22f)),
+                        Limb(v(37, 52, -15), v(-0.3, -1, -0.2)),
+                    ),
+                    feet = twoSided(
+                        Limb(v(-6, Body.ANKLE_H, 24), v(1, 0.1, 0.2)),
+                        Limb(v(-55, 53, -10), v(0.1, -1, 0)),
+                    ),
+                    footAngle = null to 180f,
+                )
+            },
+            props = { _, sk ->
+                buildList {
+                    add(Box(v(-12, 44, -10), v(118, 8, 30), PAD, bias = -30f))
+                    add(Props.tube(v(-60, 2, -10), v(-60, 40, -10), 6f, bias = -40f))
+                    add(Props.tube(v(36, 2, -10), v(36, 40, -10), 6f, bias = -40f))
+                    addAll(Props.dumbbell(sk.hand.first, V3.RIGHT))
+                }
+            },
+        ))
     }
 }
