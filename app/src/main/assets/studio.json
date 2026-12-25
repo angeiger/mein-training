@@ -1,0 +1,65 @@
+{
+  "notes": [
+    "Einzige Quelle für den Grundriss. Alle Maße in Metern, Ursprung oben links, x nach rechts, y nach unten.",
+    "draft: true zeigt den Entwurf-Hinweis in der App. Auf false setzen, sobald alles wie im echten Studio steht.",
+    "zones und rooms: x/y ist die linke obere Ecke, w die Breite, d die Tiefe.",
+    "stations: x/y ist die MITTE des Geräts, w die Breite, d die Tiefe (vor der Drehung), number die Nummer am Gerät oder null.",
+    "rotation: Grad im Uhrzeigersinn. Bei 0 blickt die trainierende Person im Plan nach oben.",
+    "kind bestimmt nur das Aussehen von oben (siehe StationKind in studio/Studio.kt), exercises sind die Übungs-ids aus catalog/Catalog.kt."
+  ],
+  "draft": true,
+  "size": {"w": 18, "d": 26},
+  "outline": [[0, 0], [18, 0], [18, 26], [0, 26]],
+  "rooms": [
+    {"id": "umkleide_damen", "name": "Umkleide Damen", "kind": "raum", "x": 0, "y": 22.5, "w": 3.9, "d": 3.5},
+    {"id": "umkleide_herren", "name": "Umkleide Herren", "kind": "raum", "x": 3.9, "y": 22.5, "w": 3.9, "d": 3.5},
+    {"id": "theke", "name": "Theke", "kind": "theke", "x": 9.8, "y": 20.8, "w": 1, "d": 3.2}
+  ],
+  "doors": [
+    {"name": "Eingang", "from": [8.4, 26], "to": [10.1, 26]},
+    {"name": null, "from": [2.4, 22.5], "to": [3.4, 22.5]},
+    {"name": null, "from": [4.3, 22.5], "to": [5.3, 22.5]}
+  ],
+  "zones": [
+    {"id": "ausdauer", "name": "Ausdauer", "x": 0.4, "y": 0.4, "w": 17.2, "d": 4.2},
+    {"id": "beine", "name": "Beine", "x": 0.4, "y": 5.8, "w": 8, "d": 8.8},
+    {"id": "oberkoerper", "name": "Oberkörper", "x": 9.6, "y": 5.8, "w": 8, "d": 8.8},
+    {"id": "freihanteln", "name": "Freihanteln & Kabel", "x": 0.4, "y": 15.2, "w": 8, "d": 6},
+    {"id": "rumpf", "name": "Bauch & Rücken", "x": 9.6, "y": 15.2, "w": 8, "d": 3.5},
+    {"id": "matten", "name": "Matten", "x": 11.6, "y": 19.7, "w": 6, "d": 5.9}
+  ],
+  "stations": [
+    {"id": "fahrrad", "number": null, "name": "Fahrrad-Ergometer", "x": 2.4, "y": 3.1, "w": 0.8, "d": 1.5, "rotation": 0, "kind": "fahrrad", "exercises": ["fahrrad"]},
+    {"id": "laufband", "number": null, "name": "Laufband", "x": 5.7, "y": 3.1, "w": 1.0, "d": 2.1, "rotation": 0, "kind": "laufband", "exercises": ["laufband"]},
+    {"id": "crosstrainer", "number": null, "name": "Crosstrainer", "x": 9.0, "y": 3.1, "w": 0.9, "d": 2.0, "rotation": 0, "kind": "crosstrainer", "exercises": ["crosstrainer"]},
+    {"id": "stairmaster", "number": null, "name": "Stairmaster", "x": 12.3, "y": 3.1, "w": 1.0, "d": 1.6, "rotation": 0, "kind": "stairmaster", "exercises": ["stairmaster"]},
+    {"id": "rudergeraet", "number": null, "name": "Rudergerät", "x": 15.6, "y": 3.1, "w": 0.8, "d": 2.2, "rotation": 0, "kind": "rudergeraet", "exercises": ["rudergeraet"]},
+    {"id": "beinpresse", "number": null, "name": "Beinpresse", "x": 1.75, "y": 8.0, "w": 1.3, "d": 1.8, "rotation": 0, "kind": "beinpresse", "exercises": ["beinpresse"]},
+    {"id": "beinstrecker", "number": null, "name": "Beinstrecker", "x": 4.4, "y": 8.0, "w": 1.4, "d": 1.5, "rotation": 0, "kind": "beingeraet", "exercises": ["beinstrecker"]},
+    {"id": "beinbeuger_sitzend", "number": null, "name": "Beinbeuger (sitzend)", "x": 7.05, "y": 8.0, "w": 1.4, "d": 1.5, "rotation": 0, "kind": "beingeraet", "exercises": ["beinbeuger_sitzend"]},
+    {"id": "kickback_maschine", "number": null, "name": "Kickback-Maschine", "x": 1.75, "y": 10.65, "w": 1.3, "d": 1.7, "rotation": 180, "kind": "kickback", "exercises": ["kickback_maschine"]},
+    {"id": "abduktoren", "number": null, "name": "Abduktoren-Maschine", "x": 4.4, "y": 10.65, "w": 1.5, "d": 1.5, "rotation": 0, "kind": "spreizgeraet", "exercises": ["abduktoren"]},
+    {"id": "beinbeuger_liegend", "number": null, "name": "Beinbeuger (liegend)", "x": 7.05, "y": 10.65, "w": 1.2, "d": 1.8, "rotation": 0, "kind": "liegegeraet", "exercises": ["beinbeuger_liegend"]},
+    {"id": "wadenheben", "number": null, "name": "Wadenheben (stehend)", "x": 1.75, "y": 13.3, "w": 1.2, "d": 1.5, "rotation": 180, "kind": "stehgeraet", "exercises": ["wadenheben"]},
+    {"id": "adduktoren", "number": null, "name": "Adduktoren-Maschine", "x": 4.4, "y": 13.3, "w": 1.5, "d": 1.5, "rotation": 0, "kind": "spreizgeraet", "exercises": ["adduktoren"]},
+    {"id": "stufe", "number": null, "name": "Stufe", "x": 7.05, "y": 13.3, "w": 1.2, "d": 0.8, "rotation": 0, "kind": "stufe", "exercises": ["wadenheben_stufe"]},
+    {"id": "brustpresse", "number": null, "name": "Brustpresse", "x": 10.95, "y": 8.0, "w": 1.5, "d": 1.6, "rotation": 0, "kind": "sitzgeraet", "exercises": ["brustpresse"]},
+    {"id": "butterfly", "number": null, "name": "Butterfly", "x": 13.6, "y": 8.0, "w": 1.6, "d": 1.5, "rotation": 0, "kind": "armgeraet", "exercises": ["butterfly"]},
+    {"id": "butterfly_reverse", "number": null, "name": "Butterfly reverse", "x": 16.25, "y": 8.0, "w": 1.6, "d": 1.5, "rotation": 180, "kind": "armgeraet", "exercises": ["butterfly_reverse"]},
+    {"id": "latzug", "number": null, "name": "Latzug", "x": 10.95, "y": 10.65, "w": 1.3, "d": 1.7, "rotation": 0, "kind": "zuggeraet", "exercises": ["latzug"]},
+    {"id": "rudern", "number": null, "name": "Rudern sitzend", "x": 13.6, "y": 10.65, "w": 1.3, "d": 1.7, "rotation": 0, "kind": "zuggeraet", "exercises": ["rudern"]},
+    {"id": "schulterpresse", "number": null, "name": "Schulterpresse", "x": 16.25, "y": 10.65, "w": 1.5, "d": 1.6, "rotation": 0, "kind": "sitzgeraet", "exercises": ["schulterpresse"]},
+    {"id": "bizepsmaschine", "number": null, "name": "Bizepsmaschine", "x": 10.95, "y": 13.3, "w": 1.4, "d": 1.5, "rotation": 0, "kind": "armgeraet", "exercises": ["bizepsmaschine"]},
+    {"id": "rueckenstrecker", "number": null, "name": "Rückenstrecker", "x": 10.6, "y": 17.4, "w": 1.3, "d": 1.5, "rotation": 0, "kind": "sitzgeraet", "exercises": ["rueckenstrecker"]},
+    {"id": "bauchmaschine", "number": null, "name": "Bauchmaschine", "x": 12.6, "y": 17.4, "w": 1.3, "d": 1.5, "rotation": 0, "kind": "sitzgeraet", "exercises": ["bauchmaschine"]},
+    {"id": "rumpfrotation", "number": null, "name": "Rumpfrotation", "x": 14.6, "y": 17.4, "w": 1.3, "d": 1.4, "rotation": 0, "kind": "drehgeraet", "exercises": ["rumpfrotation"]},
+    {"id": "rueckenbank", "number": null, "name": "Rückenbank", "x": 16.6, "y": 17.4, "w": 1.0, "d": 1.6, "rotation": 0, "kind": "rueckenbank", "exercises": ["hyperextension"]},
+    {"id": "kabelturm", "number": null, "name": "Kabelturm", "x": 1.75, "y": 17.4, "w": 2.0, "d": 1.4, "rotation": 0, "kind": "kabelturm", "exercises": ["trizeps_kabel", "beinheben_kabel", "beinheran_kabel"]},
+    {"id": "flachbank", "number": null, "name": "Flachbank", "x": 4.4, "y": 17.4, "w": 1.4, "d": 1.8, "rotation": 0, "kind": "bank", "exercises": ["bankdruecken", "kh_rudern"]},
+    {"id": "sitzbank", "number": null, "name": "Bank mit Lehne", "x": 7.05, "y": 17.4, "w": 1.0, "d": 1.5, "rotation": 0, "kind": "sitzbank", "exercises": ["seitheben", "schulterdruecken_kh"]},
+    {"id": "kurzhanteln", "number": null, "name": "Kurzhanteln", "x": 2.35, "y": 20.1, "w": 3.2, "d": 1.2, "rotation": 0, "kind": "hantelablage", "exercises": ["bizepscurl", "kreuzheben_kh", "trizeps_kh"]},
+    {"id": "gewichtsscheiben", "number": null, "name": "Gewichtsscheiben", "x": 6.55, "y": 20.1, "w": 1.8, "d": 0.9, "rotation": 0, "kind": "scheiben", "exercises": ["kettlebell_march"]},
+    {"id": "matten", "number": null, "name": "Matten", "x": 14.6, "y": 21.9, "w": 5.0, "d": 1.9, "rotation": 0, "kind": "matten", "exercises": ["crunch", "plank", "beckenheben", "vierfuessler"]},
+    {"id": "freie_flaeche", "number": null, "name": "Freie Fläche", "x": 14.6, "y": 24.4, "w": 5.0, "d": 1.7, "rotation": 0, "kind": "frei", "exercises": ["kniebeuge", "ausfallschritt", "aufstehen", "wand_liegestuetz"]}
+  ]
+}
