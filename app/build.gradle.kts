@@ -86,4 +86,8 @@ dependencies {
 
     implementation(libs.coil.compose)
     implementation(libs.androidx.exifinterface)
+
+    testImplementation(libs.junit)
+    // android.jar only has empty stubs of org.json for unit tests.
+    testImplementation("org.json:json:20240303")
 }
