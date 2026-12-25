@@ -74,6 +74,16 @@ class SessionTest {
         assertEquals(s, workout(s).bringForward())
     }
 
+    @Test fun occupiedMachineIsNotReplacedByItself() {
+        // 1 and 2 are done at the same machine, and 4 is the same exercise as 1.
+        val p = plan.copy(items = plan.items.dropLast(1) + PlanItem(4, ex("beinpresse"), 2, 12, 60))
+        val places = mapOf("beinpresse" to "a", "latzug" to "a", "brustpresse" to "b")
+        fun w(s: Session) = workout(s, p).copy(places = places)
+        assertEquals(3L, w(start()).toBringForward!!.id)
+        assertEquals(2L, w(start().complete(3).copy(currentId = 1)).toBringForward!!.id)
+        assertNull(w(start().complete(2).complete(3).copy(currentId = 1)).toBringForward)
+    }
+
     @Test fun substituteKeepsPlanAndSets() {
         val first = workout(start()).current!!
         val s = start().withSet(first, 0, true).swap(first, ex("kniebeuge"))

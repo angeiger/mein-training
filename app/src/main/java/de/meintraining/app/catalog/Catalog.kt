@@ -456,7 +456,7 @@ object Catalog {
                 "Drück dich langsam auf die Zehenspitzen hoch.",
                 "Senk die Fersen kontrolliert unter die Kante ab.",
             ),
-            tip = "Gut festhalten, damit du sicher stehst. Die Knie bleiben leicht gebeugt. Zum Üben geht auch ein Bein im Wechsel.",
+            tip = "Gut festhalten, damit du sicher stehst. Die Knie bleiben leicht gebeugt. Leichter geht es auf dem flachen Boden.",
         ),
         Exercise(
             id = "crunch", name = "Bauchpresse (Crunch)", aka = "Crunch", category = OHNE,

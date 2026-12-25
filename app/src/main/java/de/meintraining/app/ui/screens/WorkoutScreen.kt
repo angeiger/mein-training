@@ -127,13 +127,14 @@ fun WorkoutScreen(
 
     val i = w.index
     val done = w.done
-    val last = i == w.items.lastIndex
+    // Also when she went back to a skipped exercise and everything is done now.
+    val last = i == w.items.lastIndex || w.allComplete
     val complete = w.isComplete(item)
 
     Scaffold(
         contentWindowInsets = NoInsets,
         topBar = {
-            ProgressBar(i, w.items.size, w.next?.exercise?.name, onMinimise = onLeave, onClose = { askExit = true })
+            ProgressBar(i, w.items.size, w.next?.takeUnless { w.isComplete(it) }?.exercise?.name, onMinimise = onLeave, onClose = { askExit = true })
         },
         bottomBar = {
             Surface(color = Color.White, shadowElevation = 10.dp) {
@@ -238,7 +239,8 @@ fun WorkoutScreen(
             dismiss = "Weiter trainieren",
             onConfirm = {
                 askExit = false
-                vm.end()
+                // Whatever she did counts: show it before leaving.
+                if (done.isEmpty()) vm.end() else vm.finish()
             },
             onDismiss = { askExit = false },
         )

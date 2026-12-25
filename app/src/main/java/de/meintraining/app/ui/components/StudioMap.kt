@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -71,12 +72,12 @@ import de.meintraining.app.ui.theme.InkSoft
 import de.meintraining.app.ui.theme.Line
 import de.meintraining.app.ui.theme.Paper
 import de.meintraining.app.ui.theme.Teal
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 import kotlin.math.atan2
 import kotlin.math.max
 import kotlin.math.min
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 private val Floor = Color.White
 private val ZoneFill = Color(0xFFEFEAE2)
@@ -96,6 +97,8 @@ private val Tone.color: Color
 
 /** From this many dp per metre on, every station shows its name. */
 private const val NAMES_FROM = 40f
+
+private const val MAX_ACTIONS = 31
 
 /** How a marked station stands out. The label says the same as the colour. */
 enum class MarkerStyle(val color: Color) {
@@ -200,7 +203,9 @@ fun StudioMap(
             .semantics {
                 contentDescription = description
                 // The drawing has no parts TalkBack could focus, so every station is an action.
-                customActions = studio.stations.map { s ->
+                // Android allows fewer than 32 and crashes otherwise; hers come first.
+                val own = markers.map { it.station }
+                customActions = (own + (studio.stations - own.toSet())).take(MAX_ACTIONS).map { s ->
                     CustomAccessibilityAction("${s.name} zeigen") { tap.value(s); true }
                 }
             }
@@ -215,7 +220,7 @@ fun StudioMap(
                 }
             },
     ) {
-        Canvas(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize().graphicsLayer()) {
             val v = state.view ?: return@Canvas
             val c = state.camera ?: return@Canvas
             drawFloor(studio, v, c, text)
@@ -224,7 +229,7 @@ fun StudioMap(
             for (s in studio.stations) if (s.id in finished) drawCheck(v.toScreen(c, s.bounds))
         }
         if (markers.any { it.style == MarkerStyle.HERE }) AnimatedMarks(state, markers, way)
-        Canvas(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize().graphicsLayer()) {
             val v = state.view ?: return@Canvas
             val c = state.camera ?: return@Canvas
             drawMarkers(markers, way, v, c, text)
@@ -232,7 +237,7 @@ fun StudioMap(
     }
 }
 
-/** The moving parts on their own canvas, so the floor is not redrawn on every frame. */
+/** The moving parts in their own layer, so the floor is not redrawn on every frame. */
 @Composable
 private fun AnimatedMarks(state: StudioMapState, markers: List<StudioMarker>, way: List<Offset>) {
     val transition = rememberInfiniteTransition(label = "map")
@@ -242,7 +247,7 @@ private fun AnimatedMarks(state: StudioMapState, markers: List<StudioMarker>, wa
     val steps by transition.animateFloat(
         0f, 1f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "steps",
     )
-    Canvas(Modifier.fillMaxSize()) {
+    Canvas(Modifier.fillMaxSize().graphicsLayer()) {
         val v = state.view ?: return@Canvas
         val c = state.camera ?: return@Canvas
         for (m in markers) if (m.style == MarkerStyle.HERE) {

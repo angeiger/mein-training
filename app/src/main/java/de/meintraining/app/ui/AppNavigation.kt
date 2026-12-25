@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -27,8 +28,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -58,7 +61,9 @@ import de.meintraining.app.ui.screens.StudioScreen
 import de.meintraining.app.ui.screens.StudioStop
 import de.meintraining.app.ui.screens.StudioTraining
 import de.meintraining.app.ui.screens.WorkoutScreen
+import de.meintraining.app.ui.screens.WorkoutTimer
 import de.meintraining.app.ui.screens.WorkoutViewModel
+import kotlin.math.min
 
 private enum class Tab(val route: String, val label: String, val icon: ImageVector) {
     TRAINING("training", "Training", Icons.Filled.FitnessCenter),
@@ -97,16 +102,22 @@ fun AppNavigation() {
         vm.dropIfStale()
         onPauseOrDispose {}
     }
-    // The phone must not lock itself between two sets or on the way to the next machine.
-    KeepScreenOn(running != null && (route == WORKOUT || route == Tab.STUDIO.route))
+    // The phone must not lock itself between two sets, on the way to the next machine or
+    // while a timer runs: asleep it could not buzz at the end.
+    val counting = timer?.let { it !is WorkoutTimer.Cardio || it.running } == true
+    KeepScreenOn(running != null && (route == WORKOUT || route == Tab.STUDIO.route || counting))
+
+    val barFor = running?.takeIf { route !in WITHOUT_BAR }
+    // Counts her taps on "Karte", so the map shows the way instead of what she last looked at.
+    var mapRequests by rememberSaveable { mutableIntStateOf(0) }
 
     Scaffold(
         bottomBar = {
-            Column {
-                if (running != null && route !in WITHOUT_BAR) {
-                    // Above the tabs, or alone at the very bottom of the screen.
-                    WorkoutBar(running, timer, onOpen = openWorkout, inset = !showTabs)
-                }
+            // Not even an empty Column otherwise: the Scaffold would take it for a bar and
+            // no longer keep the content clear of the system navigation bar.
+            if (barFor != null || showTabs) Column {
+                // Above the tabs, or alone at the very bottom of the screen.
+                if (barFor != null) WorkoutBar(barFor, timer, onOpen = openWorkout, inset = !showTabs)
                 if (showTabs) TabBar(nav, route)
             }
         },
@@ -153,6 +164,7 @@ fun AppNavigation() {
                     training = running?.let { w ->
                         StudioTraining(w.items.map { StudioStop(it.exercise, w.isComplete(it)) }, w.index)
                     },
+                    request = mapRequests,
                     onOpenExercise = { nav.navigate("uebung/$it") },
                     onResume = openWorkout,
                     onStartNext = { index ->
@@ -228,8 +240,10 @@ fun AppNavigation() {
                     vm = vm,
                     onLeave = { leaveWorkout() },
                     onShowMap = {
+                        mapRequests++
                         leaveWorkout()
-                        openTab(nav, Tab.STUDIO)
+                        // She may have come from an exercise opened on the map: go back past it.
+                        if (!nav.popBackStack(Tab.STUDIO.route, inclusive = false)) openTab(nav, Tab.STUDIO)
                     },
                     onEditSettings = { id -> nav.navigate("einstellungen/$id") },
                     onShowMedia = { id, index -> nav.navigate("medien/$id?start=$index") },
@@ -272,13 +286,18 @@ private fun openTab(nav: NavHostController, tab: Tab) {
 
 @Composable
 private fun TabBar(nav: NavHostController, route: String?) {
+    // Four labels have to fit side by side, so they follow a large system font only a little.
+    val scale = LocalDensity.current.fontScale
+    val labelSize = (16f * min(scale, 1.2f) / scale).sp
     NavigationBar(containerColor = Color.White, tonalElevation = 0.dp) {
         for (tab in Tab.entries) {
             NavigationBarItem(
                 selected = route == tab.route,
                 onClick = { openTab(nav, tab) },
                 icon = { Icon(tab.icon, contentDescription = null, modifier = Modifier.size(30.dp)) },
-                label = { Text(tab.label, style = MaterialTheme.typography.labelLarge) },
+                label = {
+                    Text(tab.label, style = MaterialTheme.typography.labelLarge, fontSize = labelSize, maxLines = 1, softWrap = false)
+                },
                 alwaysShowLabel = true,
                 colors = NavigationBarItemDefaults.colors(
                     selectedIconColor = MaterialTheme.colorScheme.primary,

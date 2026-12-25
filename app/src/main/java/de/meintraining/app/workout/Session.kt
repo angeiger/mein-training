@@ -51,6 +51,8 @@ data class Workout(
     val planName: String,
     val items: List<WorkoutItem>,
     val exercises: Map<String, Exercise>,
+    /** Exercise id to the machine it is done at, as far as the map knows it. */
+    val places: Map<String, String> = emptyMap(),
 ) {
     val done get() = session.done
     val finished get() = session.endedAt != null
@@ -63,15 +65,22 @@ data class Workout(
     val next: WorkoutItem? get() = items.getOrNull(index + 1)
 
     fun isComplete(item: WorkoutItem) = item.isComplete(done)
+    val allComplete: Boolean get() = items.isNotEmpty() && items.all(::isComplete)
 
     /**
      * The exercise to do first when the current machine is occupied: the next open one,
-     * preferring machines that were not occupied themselves a moment ago.
+     * preferring other machines, and those that were not occupied themselves a moment ago.
      */
     val toBringForward: WorkoutItem?
-        get() = (items.drop(index + 1) + items.take(index))
-            .filterNot { isComplete(it) }
-            .minByOrNull { session.busy.indexOf(it.id) }
+        get() {
+            val occupied = current?.exercise?.id ?: return null
+            val place = places[occupied]
+            return (items.drop(index + 1) + items.take(index))
+                .filterNot { isComplete(it) || it.exercise.id == occupied }
+                .minWithOrNull(
+                    compareBy({ place != null && places[it.exercise.id] == place }, { session.busy.indexOf(it.id) }),
+                )
+        }
 }
 
 /** Today's items: the plan in today's order, with today's substitutes. */

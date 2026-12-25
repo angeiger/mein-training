@@ -5,13 +5,20 @@ An Android app, in German, that walks someone over 60 through a gym workout:
 - **Training**: several training plans; one big "Training starten" button per plan. A
   workout shows one exercise at a time, with the saved machine settings and photo, big
   circles to tick off each set, and a rest timer that vibrates and beeps when it ends.
-  The screen stays on during a workout.
-- **Übungen**: 37 common exercises (machines, cable, dumbbells, mat, cardio). Each has a
+  The screen stays on during a workout. **Minimieren** (or the back button) leaves it
+  running: a bar above the tabs leads back, even after the app was closed. **Gerät
+  besetzt** proposes an exercise that trains the same, or does the next one first and
+  comes back to the occupied one right after it. Both apply to today only, not to the plan.
+- **Übungen**: 44 common exercises (machines, cable, dumbbells, mat, cardio). Each has a
   looping animated figure with the working muscles in orange, a breathing cue, 3–4
   steps, a safety note, and a map of the muscles it trains. Her own exercises can be
   added for machines that are not in the list.
 - **Muskeln**: front and back of a body; tap a muscle (or its name) to see what it does,
-  where it helps in everyday life, and which exercises train it.
+  where it helps in everyday life, which exercises train it, and how to stretch it
+  (13 animated stretches with duration, steps, breathing and what to watch out for).
+- **Studio**: a map of the gym from above. During a workout it marks the current machine
+  and shows the way to the next one. **The layout is still a made-up draft**, see
+  "The studio map" below.
 - **Machine settings**: per machine, free-text values (seat height, weight, …), a note,
   and any number of **photos and videos**, each with a caption such as "Sitzposition"
   or "So geht die Übung". Take them with the camera or pick several from the gallery.
@@ -26,7 +33,7 @@ no ads. It requires **Android 8.0 or newer**.
 
 ## Install it on her phone
 
-The finished app is `dist/mein-training.apk` (version 1.3.0, 1.7 MB). It is not in the Play Store, so
+The finished app is `dist/mein-training.apk` (version 1.4.0, 1.8 MB). It is not in the Play Store, so
 it is installed by hand once. Allow about 10 minutes.
 
 ### 1. Copy the file to her phone
@@ -93,6 +100,16 @@ Her phone's wording differs slightly between brands; look for these phrases.
 Never change `applicationId` (`de.meintraining.app`) or the database file name
 (`training.db`): either would install as a second, empty app.
 
+### What changed in 1.4.0
+
+- A running workout can be minimised and is kept when the app is closed (for up to six
+  hours without a tap; after that it counts as forgotten). "Back" no longer ends it.
+- "Gerät besetzt": a substitute exercise for today, or another exercise first.
+- Stretches in the muscle tab.
+- New tab "Studio" with a first draft of the map.
+- New exercises, so that every machine has a substitute: Beinheben zur Seite and
+  Beinheranziehen am Kabelzug, Wadenheben auf der Stufe, Trizepsstrecken mit Kurzhantel.
+
 ### What changed in 1.3.0
 
 - New exercise: Kickback-Maschine (chest on a pad, one knee on a lower pad, the other
@@ -122,6 +139,23 @@ Never change `applicationId` (`de.meintraining.app`) or the database file name
 
 Updating from 1.0.0 keeps everything: the one photo per machine moves into the new
 photo list automatically (tested by installing 1.1.0 over 1.0.0 with saved data).
+
+## The studio map
+
+The whole layout is in `app/src/main/assets/studio.json`, in metres seen from above, so
+that a 3D model (Blender) can later be built from the same file. x runs to the right, y
+down, from the top left corner.
+
+- `size`, `outline`, `doors`, `rooms`, `zones`: the building. Rooms and zones give their
+  top left corner and size.
+- `stations`: the machines. `number` (printed on the machine), `name`, `x`/`y` (the
+  **centre**), `w`/`d` (width and depth before turning), `rotation` in degrees clockwise
+  (0 = the person faces the top of the map), `kind` (which symbol is drawn) and
+  `exercises` (ids from `Catalog.kt` done there).
+- `draft`: set to `false` once the layout is real; the draft notice then disappears.
+
+`gradlew.bat :app:testDebugUnitTest` checks that nothing overlaps, everything is inside
+the building and every exercise has a place. A new exercise in `Catalog.kt` needs one too.
 
 ## Videos and storage
 
@@ -171,8 +205,14 @@ Kotlin, Jetpack Compose, Room. No network permission.
 - `data/`: Room database (schema history in `app/schemas`, migration 1→2 in
   `Database.kt`), repository, and `MediaFiles` (photos are shrunk to 1600 px; videos
   are kept as recorded, with a still frame as thumbnail; all in app-private storage).
-- `ui/`: screens. Workout state survives the app being closed in the background (e.g.
-  while the camera is open); running timers do not.
+- `workout/`: the running workout (`Session.kt`: order, substitutes, ticked sets; pure
+  logic with unit tests) and `SessionStore`, which saves it on every change. Running
+  timers do not survive the app being closed.
+- `studio/`: reading the map, choosing the next machine, the walking route.
+- `ui/`: screens.
 
-To add an exercise: add an `Exercise` to `Catalog.kt`, and a `Motion` with the same id to
-`Motions.kt` (without one, the exercise shows a placeholder instead of an animation).
+To add an exercise: add an `Exercise` to `Catalog.kt`, a `Motion` with the same id to
+`Motions.kt` (without one, the exercise shows a placeholder instead of an animation), its
+substitutes to `Alternatives.kt` and its place to `studio.json`. Stretches are in
+`Stretch.kt` and `StretchMotions.kt`; `gradlew.bat :preview:run --args="stretches"`
+renders them.

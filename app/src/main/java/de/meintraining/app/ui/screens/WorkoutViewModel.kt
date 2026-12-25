@@ -17,6 +17,7 @@ import de.meintraining.app.TrainingApp
 import de.meintraining.app.catalog.Exercise
 import de.meintraining.app.catalog.Kind
 import de.meintraining.app.data.MachineSettings
+import de.meintraining.app.studio.Studio
 import de.meintraining.app.workout.Session
 import de.meintraining.app.workout.SessionStore
 import de.meintraining.app.workout.Workout
@@ -68,6 +69,9 @@ class WorkoutViewModel(private val app: TrainingApp) : ViewModel() {
     private val repo = app.repository
     private val store = SessionStore(app)
 
+    private val places: Map<String, String> =
+        Studio.load(app)?.stations.orEmpty().flatMap { s -> s.exercises.map { it to s.id } }.toMap()
+
     private val _session = MutableStateFlow(store.load()?.takeUnless { it.isStale() })
     /** Null when no workout is running. Known at once, unlike [workout], which waits for the database. */
     val session: StateFlow<Session?> = _session.asStateFlow()
@@ -76,7 +80,7 @@ class WorkoutViewModel(private val app: TrainingApp) : ViewModel() {
         val plan = plans.firstOrNull { it.id == s?.planId }
         if (s == null || plan == null) return@combine null
         val exercises = all.associateBy { it.id }
-        Workout(s, plan.name, s.itemsOf(plan, exercises), exercises)
+        Workout(s, plan.name, s.itemsOf(plan, exercises), exercises, places)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val settings: StateFlow<Map<String, MachineSettings>> =
@@ -246,8 +250,10 @@ class WorkoutViewModel(private val app: TrainingApp) : ViewModel() {
     private fun run(timer: WorkoutTimer, durationMs: Long, onEnd: () -> Unit) {
         timerJob?.cancel()
         _timer.value = timer
+        val end = now() + durationMs
         timerJob = viewModelScope.launch {
-            delay(durationMs)
+            // In short steps: delay() stands still while the phone sleeps, the clock does not.
+            while (now() < end) delay((end - now()).coerceIn(1, 1000))
             onEnd()
         }
     }

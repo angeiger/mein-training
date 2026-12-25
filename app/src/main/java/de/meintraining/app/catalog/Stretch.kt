@@ -155,7 +155,7 @@ object Stretches {
             ),
             breathing = "Atme beim Heranziehen aus. Atme dann tief in den Bauch weiter und zieh die Knie nur beim Ausatmen etwas näher.",
             feel = "Im unteren Rücken, manchmal auch im Gesäß.",
-            tip = "Leichter geht es mit nur einem Knie. Drücken die Knie, fass hinten an die Oberschenkel. Zu Hause klappt es auch auf dem Bett.",
+            tip = "Leichter geht es mit nur einem Knie. Drücken die Knie, fass hinten an die Oberschenkel. Zu Hause klappt es auch auf dem Bett. Mit einem künstlichen Hüftgelenk, Osteoporose oder nach einem Wirbelbruch frag vorher deine Ärztin oder deinen Arzt.",
         ),
         Stretch(
             id = "dehnen_bauch",
@@ -196,7 +196,7 @@ object Stretches {
             position = "Im Stehen",
             steps = listOf(
                 "Stell die Füße weit auseinander. Die Zehen zeigen nach vorne.",
-                "Beug ein Knie und verlager dein Gewicht langsam auf diese Seite. Das andere Bein bleibt gestreckt.",
+                "Beug ein Knie und verlagere dein Gewicht langsam auf diese Seite. Das andere Bein bleibt gestreckt.",
                 "Beide Füße bleiben ganz auf dem Boden, der Oberkörper bleibt aufrecht.",
                 "Halte die Position. Komm langsam zur Mitte und wechsle die Seite.",
             ),

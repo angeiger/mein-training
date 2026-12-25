@@ -83,6 +83,8 @@ data class StudioTraining(val stops: List<StudioStop>, val currentIndex: Int)
 @Composable
 fun StudioScreen(
     training: StudioTraining?,
+    /** Changes when she asks for the map from the workout. */
+    request: Int,
     onOpenExercise: (String) -> Unit,
     onResume: () -> Unit,
     onStartNext: (Int) -> Unit,
@@ -104,6 +106,14 @@ fun StudioScreen(
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     val selected = selectedId?.let(studio::station)
     val route = remember(training, studio) { training?.let { Route(studio, it) } }
+
+    // A machine she looked at earlier must not hide the way to the next one.
+    val step = "$request ${training?.currentIndex} ${training?.stops?.map { it.complete }}"
+    var seenStep by rememberSaveable { mutableStateOf(step) }
+    LaunchedEffect(step) {
+        if (seenStep != step) selectedId = null
+        seenStep = step
+    }
 
     Focus(state, selected, route)
 
