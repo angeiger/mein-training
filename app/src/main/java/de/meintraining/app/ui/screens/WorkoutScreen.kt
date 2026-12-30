@@ -96,7 +96,8 @@ fun WorkoutScreen(
     vm: WorkoutViewModel,
     /** Leaves the screen; the workout goes on unless it was ended. */
     onLeave: () -> Unit,
-    onShowMap: () -> Unit,
+    /** Null while the app has no map. */
+    onShowMap: (() -> Unit)?,
     onEditSettings: (String) -> Unit,
     onShowMedia: (String, Int) -> Unit,
 ) {
@@ -189,12 +190,13 @@ fun WorkoutScreen(
                 item.substitute?.let {
                     SubstituteNote(item.planned.exercise.name, onUndo = { vm.swapCurrent(item.planned.exercise) })
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    // Nothing can be occupied when no equipment is needed.
-                    if (item.exercise.category != Category.OHNE && !complete) {
+                // Nothing can be occupied when no equipment is needed.
+                val canBeBusy = item.exercise.category != Category.OHNE && !complete
+                if (canBeBusy || onShowMap != null) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (canBeBusy) {
                         SmallAction("Gerät besetzt", Icons.Filled.Block, Modifier.weight(1.4f)) { showBusy = true }
                     }
-                    SmallAction("Karte", Icons.Filled.Map, Modifier.weight(1f), onClick = onShowMap)
+                    if (onShowMap != null) SmallAction("Karte", Icons.Filled.Map, Modifier.weight(1f), onClick = onShowMap)
                 }
                 MachineCard(
                     settings = settings[item.exercise.id] ?: MachineSettings(),
@@ -207,7 +209,7 @@ fun WorkoutScreen(
                 } else {
                     SetsCard(item.item, done, timer, onTap = { set -> vm.tapSet(item, set) })
                 }
-                if (complete && !last) {
+                if (onShowMap != null && complete && !last) {
                     BigOutlinedButton("Wo ist das nächste Gerät?", onClick = onShowMap, icon = Icons.Filled.Map)
                 }
                 ExerciseAnimation(item.exercise, height = 200.dp)

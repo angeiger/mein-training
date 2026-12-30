@@ -16,9 +16,6 @@ An Android app, in German, that walks someone over 60 through a gym workout:
 - **Muskeln**: front and back of a body; tap a muscle (or its name) to see what it does,
   where it helps in everyday life, which exercises train it, and how to stretch it
   (13 animated stretches with duration, steps, breathing and what to watch out for).
-- **Studio**: a map of the gym from above. During a workout it marks the current machine
-  and shows the way to the next one. **The layout is still a made-up draft**, see
-  "The studio map" below.
 - **Machine settings**: per machine, free-text values (seat height, weight, …), a note,
   and any number of **photos and videos**, each with a caption such as "Sitzposition"
   or "So geht die Übung". Take them with the camera or pick several from the gallery.
@@ -106,7 +103,6 @@ Never change `applicationId` (`de.meintraining.app`) or the database file name
   hours without a tap; after that it counts as forgotten). "Back" no longer ends it.
 - "Gerät besetzt": a substitute exercise for today, or another exercise first.
 - Stretches in the muscle tab.
-- New tab "Studio" with a first draft of the map.
 - New exercises, so that every machine has a substitute: Beinheben zur Seite and
   Beinheranziehen am Kabelzug, Wadenheben auf der Stufe, Trizepsstrecken mit Kurzhantel.
 
@@ -140,7 +136,11 @@ Never change `applicationId` (`de.meintraining.app`) or the database file name
 Updating from 1.0.0 keeps everything: the one photo per machine moves into the new
 photo list automatically (tested by installing 1.1.0 over 1.0.0 with saved data).
 
-## The studio map
+## The studio map (switched off)
+
+A map of the gym is built in but hidden until its layout is real: set `STUDIO_MAP` in
+`AppNavigation.kt` to `true` to show the "Studio" tab and the "Karte" button in a workout.
+`studio.json` is used either way: "Gerät besetzt" reads from it which exercises share a machine.
 
 The whole layout is in `app/src/main/assets/studio.json`, in metres seen from above, so
 that a 3D model (Blender) can later be built from the same file. x runs to the right, y

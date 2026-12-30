@@ -65,12 +65,20 @@ import de.meintraining.app.ui.screens.WorkoutTimer
 import de.meintraining.app.ui.screens.WorkoutViewModel
 import kotlin.math.min
 
+/**
+ * The studio map (tab, "Karte" in the workout). Off until the real floor plan is in
+ * studio.json; the file itself stays in use, it tells which exercises share a machine.
+ */
+const val STUDIO_MAP = false
+
 private enum class Tab(val route: String, val label: String, val icon: ImageVector) {
     TRAINING("training", "Training", Icons.Filled.FitnessCenter),
     EXERCISES("uebungen", "Übungen", Icons.AutoMirrored.Filled.ListAlt),
     MUSCLES("muskeln", "Muskeln", Icons.Filled.AccessibilityNew),
     STUDIO("studio", "Studio", Icons.Filled.Map),
 }
+
+private val TABS = Tab.entries.filter { it != Tab.STUDIO || STUDIO_MAP }
 
 private const val WORKOUT = "workout"
 
@@ -85,7 +93,7 @@ fun AppNavigation() {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
-    val showTabs = Tab.entries.any { it.route == route }
+    val showTabs = TABS.any { it.route == route }
 
     // Created here, not in the workout screen: the workout belongs to the whole app.
     val vm: WorkoutViewModel = viewModel(factory = WorkoutViewModel.factory)
@@ -159,7 +167,7 @@ fun AppNavigation() {
             composable("dehnen/{id}") {
                 StretchScreen(stretchId = it.arguments!!.getString("id")!!, onBack = { nav.popBackStack() })
             }
-            composable(Tab.STUDIO.route) {
+            if (STUDIO_MAP) composable(Tab.STUDIO.route) {
                 StudioScreen(
                     training = running?.let { w ->
                         StudioTraining(w.items.map { StudioStop(it.exercise, w.isComplete(it)) }, w.index)
@@ -239,11 +247,13 @@ fun AppNavigation() {
                 WorkoutScreen(
                     vm = vm,
                     onLeave = { leaveWorkout() },
-                    onShowMap = {
-                        mapRequests++
-                        leaveWorkout()
-                        // She may have come from an exercise opened on the map: go back past it.
-                        if (!nav.popBackStack(Tab.STUDIO.route, inclusive = false)) openTab(nav, Tab.STUDIO)
+                    onShowMap = if (!STUDIO_MAP) null else {
+                        {
+                            mapRequests++
+                            leaveWorkout()
+                            // She may have come from an exercise opened on the map: go back past it.
+                            if (!nav.popBackStack(Tab.STUDIO.route, inclusive = false)) openTab(nav, Tab.STUDIO)
+                        }
                     },
                     onEditSettings = { id -> nav.navigate("einstellungen/$id") },
                     onShowMedia = { id, index -> nav.navigate("medien/$id?start=$index") },
@@ -286,11 +296,11 @@ private fun openTab(nav: NavHostController, tab: Tab) {
 
 @Composable
 private fun TabBar(nav: NavHostController, route: String?) {
-    // Four labels have to fit side by side, so they follow a large system font only a little.
+    // The labels have to fit side by side, so they follow a large system font only a little.
     val scale = LocalDensity.current.fontScale
     val labelSize = (16f * min(scale, 1.2f) / scale).sp
     NavigationBar(containerColor = Color.White, tonalElevation = 0.dp) {
-        for (tab in Tab.entries) {
+        for (tab in TABS) {
             NavigationBarItem(
                 selected = route == tab.route,
                 onClick = { openTab(nav, tab) },
